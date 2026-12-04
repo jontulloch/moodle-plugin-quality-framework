@@ -11,8 +11,15 @@ def esc(value):
     return html.escape(str(value), quote=True)
 
 rows = []
-def add(label, status, note):
-    rows.append((label, status, note))
+def add(label, status, note, action="No additional action for this check; retain evidence."):
+    status = status if status in ("Pass","Partial","Fail","Untested") else "Untested"
+    if status == "Fail":
+        action = "Developer: investigate, correct and repeat the assessment before approval."
+    elif status == "Partial":
+        action = "Developer: resolve incomplete or inconsistent results and repeat."
+    elif status == "Untested" and action.startswith("No additional"):
+        action = "Developer: obtain missing evidence before relying on this check."
+    rows.append((label, status, note, action))
 
 def outcome(key):
     return {"success":"Pass","failure":"Fail","cancelled":"Untested","skipped":"Untested"}.get(os.getenv(key),"Untested")
@@ -26,9 +33,9 @@ def read(folder, filename):
     return json.loads(path.read_text()) if path else None
 
 for label,key,note in [
-    ("Technical CI","TECHNICAL","Aggregate compatibility, coding, PHPUnit, privacy and controlled probes; not a security certification."),
-    ("Standalone UX","STANDALONE","Automated synthetic HTML tests."),
-    ("Installed Moodle UX","INSTALLED","Authenticated Boost browser tests and diagnostics."),
+    ("Technical reliability","TECHNICAL","Automated checks cover coding rules, supported software versions, selected privacy requirements and deliberately introduced faults. They do not prove the software is secure or legally compliant."),
+    ("Interface testing outside Moodle","STANDALONE","A sample interface is tested for selected accessibility, layout, keyboard and resource-use requirements."),
+    ("Interface testing inside Moodle","INSTALLED","A sample user journey is tested in Moodle 5.2 using the standard Boost theme. This does not establish compatibility with every institutional theme."),
 ]:
     add(label,outcome(key),note)
 
@@ -41,29 +48,75 @@ for folder,name,label in [
     status="Untested"
     if stats:
         status="Fail" if stats.get("unexpected",0) else "Partial" if stats.get("flaky",0) or stats.get("skipped",0) else "Pass" if stats.get("expected",0)>0 else "Untested"
-    add(label,status,", ".join(f"{k}: {stats.get(k,'unknown')}" for k in ("expected","unexpected","flaky","skipped")))
+    add(label,status, f"{stats.get('expected',0)} tests met their expected outcomes; {stats.get('unexpected',0)} unexpected outcomes, {stats.get('flaky',0)} inconsistent results and {stats.get('skipped',0)} skipped." if stats else "No browser test results were available. Expected outcomes include deliberate fault-detection tests.")
 
 folder="moodle-ux-html-report"
 for width in (320,390,768,1280):
     item=read(folder,f"feedback-{width}.json") or {}
     status=item.get("status","Untested")
-    add(f"Visual baseline {width}px",status if status in ("Pass","Fail") else "Untested",status)
+    note = ("The interface matched the approved reference screenshot within the permitted difference." if status=="Pass" else
+            "The interface differs from the approved reference beyond the permitted amount." if status=="Fail" else
+            "A reference screenshot has not been approved, or comparison evidence is missing. Layout testing alone cannot establish visual consistency.")
+    add(f"Visual consistency at {width}px",status if status in ("Pass","Fail") else "Untested",note,
+        "UX reviewer: inspect and approve the reference screenshot, then rerun comparison." if status not in ("Pass","Fail") else "No additional action for this check; retain evidence.")
 
 metrics=read(folder,"metrics.json")
-add("Lighthouse lab budgets", (metrics or {}).get("status","Untested"), json.dumps(metrics or {},ensure_ascii=False))
 resources=read(folder,"relative-resources.json")
-add("Matched-control resource budgets",(resources or {}).get("status","Untested"),json.dumps({k:v for k,v in (resources or {}).items() if k!="samples"},ensure_ascii=False))
-for label in ("Human WCAG assessment","Screen reader review","Human usability / cognitive load","Source security review","Institutional privacy approval","RemUI compatibility","Field Core Web Vitals"):
-    add(label,"Untested","Separate evidence required.")
-statuses=[s for _,s,_ in rows]
-decision="Blocked: automated failure" if "Fail" in statuses else "Review required: outstanding evidence" if any(s!="Pass" for s in statuses) else "Automated evidence complete; release approval separate"
+add("Page speed and stability",(metrics or {}).get("status","Untested"),
+    "A controlled browser test measures loading speed, visual stability and processing delays. See the measured results below. This is not a measurement of actual student devices or network conditions." if metrics else "No performance measurements were available.")
+add("Additional data and resource use",(resources or {}).get("status","Untested"),
+    "Compares the same Moodle page with and without the sample interface. Three paired measurements estimate the additional browser resource footprint. This does not measure all server processing or environmental impact." if resources else "No comparative resource measurements were available.")
+for label,note,action in [
+    ("Accessibility review by a person","Automated tools cannot assess every accessibility requirement, including meaningful reading order and clarity.","Accessibility reviewer: assess applicable WCAG 2.2 AA requirements and record findings."),
+    ("Screen reader review","No evidence yet that a person using assistive technology can complete the intended tasks.","Accessibility reviewer: test the key journeys with a screen reader and keyboard."),
+    ("Usability and mental effort","No evidence yet from representative users about ease of use, task success or mental effort.","UX reviewer: observe representative users completing tasks and record feedback."),
+    ("Security review","Automated checks do not establish that permissions, data handling and other security controls are safe in every situation.","Technical or security reviewer: examine the source, permissions and relevant threat scenarios."),
+    ("Institutional privacy approval","Passing technical privacy checks does not establish UK GDPR compliance or institutional approval.","Information governance reviewer: assess data flows, lawful basis, retention and whether further assessment is required."),
+    ("Institutional theme compatibility","The sample was tested using Moodle Boost, not Edwiser RemUI.","Moodle administrator: test the key journeys using the institution's configured theme."),
+    ("Real-world page performance","Laboratory results do not represent the experience of actual users on their own devices and connections.","Service owner: gather appropriate field evidence where available; document any agreed deferral."),
+]:
+    add(label,"Untested",note,action)
+
+statuses=[s for _,s,_,_ in rows]
+decision="Blocked: automated assessment failed" if "Fail" in statuses else "Review required: outstanding evidence" if any(s!="Pass" for s in statuses) else "Automated evidence complete; formal approval separate"
 counts=" · ".join(f"{s}: {statuses.count(s)}" for s in ("Pass","Partial","Fail","Untested"))
-table="".join(f"<tr><th scope='row'>{esc(l)}</th><td class='{esc(s.lower())}'>{esc(s)}</td><td>{esc(n)}</td></tr>" for l,s,n in rows)
+def table_for(items):
+    body="".join(f"<tr><th scope='row'>{esc(l)}</th><td class='{esc(s.lower())}'>{esc(s)}</td><td>{esc(n)}</td><td>{esc(a)}</td></tr>" for l,s,n,a in items)
+    return "<table><thead><tr><th scope='col'>Assessment</th><th scope='col'>Status</th><th scope='col'>What the evidence means</th><th scope='col'>Next action</th></tr></thead><tbody>"+body+"</tbody></table>"
+table=table_for(rows)
+def measurement_table(title, entries):
+    body=""
+    for label,value,limit,unit,minimum in entries:
+        valid=isinstance(value,(int,float)) and isinstance(limit,(int,float))
+        status=("Pass" if (value>=limit if minimum else value<=limit) else "Fail") if valid else "Untested"
+        actual=f"{value:,.2f}".rstrip("0").rstrip(".") if valid else "Not available"
+        target=f"{limit:,.2f}".rstrip("0").rstrip(".") if valid else "Not available"
+        body+=f"<tr><th scope='row'>{esc(label)}</th><td>{esc(actual)} {esc(unit)}</td><td>{'At least' if minimum else 'At most'} {esc(target)} {esc(unit)}</td><td class='{status.lower()}'>{status}</td></tr>"
+    return f"<h3>{esc(title)}</h3><table><thead><tr><th scope='col'>Measure</th><th scope='col'>Result</th><th scope='col'>Agreed pilot limit</th><th scope='col'>Status</th></tr></thead><tbody>{body}</tbody></table>"
+detail=""
+if metrics:
+    b=metrics.get("budgets",{})
+    def scaled(v,factor):
+        return v*factor if isinstance(v,(int,float)) else None
+    detail+=measurement_table("Page speed and stability",[
+        ("Overall laboratory performance",scaled(metrics.get("score"),100),scaled(b.get("minScore"),100),"/100",True),
+        ("Time until main visible content appears",scaled(metrics.get("lcpMs"),.001),scaled(b.get("maxLcpMs"),.001),"seconds",False),
+        ("Unexpected movement of page content",metrics.get("cls"),b.get("maxCls"),"",False),
+        ("Time the browser is blocked by long tasks",metrics.get("tbtMs"),b.get("maxTbtMs"),"ms",False),
+        ("Time until first content appears",scaled(metrics.get("fcpMs"),.001),scaled(b.get("maxFcpMs"),.001),"seconds",False),
+    ])
+if resources:
+    d,b=resources.get("deltas",{}),resources.get("budgets",{})
+    detail+=measurement_table("Additional browser resources",[
+        ("Additional resource timing entries",d.get("entries"),b.get("maxAdditionalEntries"),"entries",False),
+        ("Additional data after decompression",d.get("decodedBytes"),b.get("maxAdditionalDecodedBytes"),"bytes",False),
+        ("Additional data transferred",d.get("transferBytes"),b.get("maxAdditionalTransferBytes"),"bytes",False),
+    ])
 links=[]
 for folder in ("ux-pilot-evidence","moodle-ux-html-report"):
     p=find(folder,"quality-report.html")
     if p:
-        links.append(f"<li><a href='{esc(p.relative_to(root).as_posix())}'>{esc(folder)} detailed report</a></li>")
+        links.append(f"<li><a href='{esc(p.relative_to(root).as_posix())}'>{esc('Standalone interface test evidence' if folder=='ux-pilot-evidence' else 'Installed Moodle test evidence, screenshots and Lighthouse report')}</a></li>")
 sha=esc(os.getenv("GITHUB_SHA","local"))
 run=esc(os.getenv("GITHUB_RUN_ID","local"))
-(root/"index.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consolidated quality assessment</title><style>body{{font:1rem/1.6 system-ui,sans-serif;max-width:75rem;margin:auto;padding:1rem;color:#182638;background:#fff}}header{{background:#182638;color:white;padding:1.5rem;border-radius:.5rem}}table{{border-collapse:collapse;width:100%;table-layout:fixed}}th,td{{border:1px solid #aaa;padding:.6rem;text-align:left;overflow-wrap:anywhere;vertical-align:top}}th{{background:#f0f3f7}}.pass{{color:#12632f}}.fail{{color:#a31621}}.partial{{color:#795000}}code{{overflow-wrap:anywhere}}a{{color:#124b95}}@media(max-width:600px){{th,td{{padding:.3rem;font-size:.85rem}}}}</style></head><body><header><h1>Consolidated quality assessment</h1><p>Synthetic Moodle framework pilot</p></header><main><p>Commit <code>{sha}</code> · Run {run}</p><h2>{esc(decision)}</h2><p>{esc(counts)}</p><p>Statuses describe evidence, not certification or release approval. Aggregate workflow success does not imply every optional assessment ran.</p><table><thead><tr><th scope="col">Assessment</th><th scope="col">Status</th><th scope="col">Evidence and limitations</th></tr></thead><tbody>{table}</tbody></table><h2>Detailed reports</h2><ul>{''.join(links)}</ul></main></body></html>""",encoding="utf-8")
+(root/"index.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consolidated quality assessment</title><style>body{{font:1rem/1.6 system-ui,sans-serif;max-width:75rem;margin:auto;padding:1rem;color:#182638;background:#fff}}header{{background:#182638;color:white;padding:1.5rem;border-radius:.5rem}}table{{border-collapse:collapse;width:100%;table-layout:fixed}}th,td{{border:1px solid #aaa;padding:.6rem;text-align:left;overflow-wrap:anywhere;vertical-align:top}}th{{background:#f0f3f7}}thead th:nth-child(2){{width:12%}}thead th:first-child{{width:24%}}.pass{{color:#12632f}}.fail{{color:#a31621}}.partial{{color:#795000}}code{{overflow-wrap:anywhere}}a{{color:#124b95}}@media(max-width:600px){{th,td{{padding:.3rem;font-size:.85rem}}}}</style></head><body><header><h1>Consolidated quality assessment</h1><p>Synthetic Moodle framework pilot</p></header><main><p>Commit <code>{sha}</code> · Run {run}</p><h2>{esc(decision)}</h2><p>{esc(counts)}</p><p>This report supports a decision about whether the software is ready for further approval. It describes a synthetic test plugin, not an approval of a production plugin.</p><p><strong>Pass:</strong> the stated test met its criteria. <strong>Partial:</strong> evidence is incomplete or inconsistent. <strong>Fail:</strong> a criterion was not met. <strong>Untested:</strong> evidence is unavailable or review is outstanding.</p><p>Counts represent report rows, not independent tests or a compliance percentage.</p><h2>Assessment findings and next actions</h2>{table}<h2>Measured results</h2>{detail or "<p>No measurements available.</p>"}<p>Limits are provisional pilot thresholds, not universal standards. Laboratory results vary between runs.</p><h2>Approval record</h2><p>For the reviewing authority to complete in its own approval record. This report does not save or submit an approval decision.</p><p>Decision (approve / approve with conditions / return for further work / reject): ____________________</p><p>Reviewer and role: ____________________ &nbsp; Date: ____________________</p><p>Conditions, outstanding actions and owners: __________________________________________</p><h2>Technical evidence for developers</h2><ul>{''.join(links)}</ul></main></body></html>""",encoding="utf-8")
