@@ -38,14 +38,18 @@ jobs:
           composer --working-dir=moodle install --no-dev --no-interaction --prefer-dist
           cp -R fixtures/local_qualitytest moodle/public/local/qualitytest
           mkdir "$RUNNER_TEMP/moodledata"
-          php moodle/public/admin/cli/install.php --non-interactive --agree-license --wwwroot=http://127.0.0.1:8766 --dataroot="$RUNNER_TEMP/moodledata" --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle --dbuser=root --dbpass=synthetic-db-password --fullname='Synthetic Moodle' --shortname=Pilot --adminuser=admin --adminpass='Synthetic-Admin-Only-123!' --adminemail=admin@example.invalid
-          php moodle/public/admin/cli/cfg.php --name=theme --set=boost
+          cli=moodle/admin/cli
+          if [ ! -f "$cli/install.php" ]; then cli=moodle/public/admin/cli; fi
+          test -f "$cli/install.php"
+          php "$cli/install.php" --non-interactive --agree-license --wwwroot=http://127.0.0.1:8766 --dataroot="$RUNNER_TEMP/moodledata" --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle --dbuser=root --dbpass=synthetic-db-password --fullname='Synthetic Moodle' --shortname=Pilot --adminuser=admin --adminpass='Synthetic-Admin-Only-123!' --adminemail=admin@example.invalid
+          php "$cli/cfg.php" --name=theme --set=boost
           php -r 'define("CLI_SCRIPT", true); require "moodle/config.php"; require_once($CFG->dirroot . "/user/lib.php"); $u=(object)["username"=>"qualitystudent","password"=>"Synthetic-Pilot-Only-123!","firstname"=>"Synthetic","lastname"=>"Student","email"=>"student@example.invalid","auth"=>"manual","confirmed"=>1]; user_create_user($u);'
           php -S 127.0.0.1:8766 -t moodle/public > "$RUNNER_TEMP/moodle-server.log" 2>&1 &
           for attempt in {1..60}; do
             if curl -fsS http://127.0.0.1:8766/login/index.php >/dev/null; then exit 0; fi
             sleep 1
           done
+          tail -n 80 "$RUNNER_TEMP/moodle-server.log"
           exit 1
       - name: Install browser tooling
         working-directory: ux

@@ -41,7 +41,10 @@ foreach (['all', 'strength', 'action'] as $key) {
 }
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('feedbacktitle', 'local_qualitytest'));
-echo html_writer::start_tag('section', ['id' => 'quality-fixture', 'aria-label' => get_string('feedbacktitle', 'local_qualitytest')]);
+echo html_writer::start_tag('section', [
+    'id' => 'quality-fixture',
+    'aria-label' => get_string('feedbacktitle', 'local_qualitytest'),
+]);
 echo html_writer::start_tag('form', ['method' => 'get', 'action' => new moodle_url('/local/qualitytest/index.php')]);
 echo html_writer::tag('label', get_string('categorylabel', 'local_qualitytest'), ['for' => 'quality-category']);
 echo html_writer::select($options, 'category', $category, false, ['id' => 'quality-category']);

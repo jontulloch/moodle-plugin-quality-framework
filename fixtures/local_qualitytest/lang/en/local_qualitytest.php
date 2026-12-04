@@ -22,9 +22,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-$string['pluginname'] = 'Quality framework test fixture';
-$string['privacy:metadata'] = 'This synthetic test plugin does not store personal data.';
-
 $string['applyfilter'] = 'Apply filter';
 $string['category_action'] = 'Actions';
 $string['category_all'] = 'All feedback';
@@ -33,3 +30,5 @@ $string['categorylabel'] = 'Feedback category';
 $string['comment_action'] = 'Explain how your evidence supports your conclusion.';
 $string['comment_strength'] = 'Your argument is clearly structured.';
 $string['feedbacktitle'] = 'Synthetic feedback';
+$string['pluginname'] = 'Quality framework test fixture';
+$string['privacy:metadata'] = 'This synthetic test plugin does not store personal data.';
