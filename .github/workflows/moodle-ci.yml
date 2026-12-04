@@ -238,36 +238,36 @@ jobs:
           tmp=$(mktemp -d)
           cp "$installed/tests/smoke_test.php" "$tmp/smoke.php"
           cp "$installed/classes/privacy/provider.php" "$tmp/provider.php"
-          cp plugin/version.php "$tmp/version.php"
-          trap 'cp "$tmp/smoke.php" "$installed/tests/smoke_test.php"; cp "$tmp/provider.php" "$installed/classes/privacy/provider.php"; cp "$tmp/version.php" plugin/version.php; rm -rf "$tmp"' EXIT
+          cp "$installed/version.php" "$tmp/version.php"
+          trap 'cp "$tmp/smoke.php" "$installed/tests/smoke_test.php"; cp "$tmp/provider.php" "$installed/classes/privacy/provider.php"; cp "$tmp/version.php" "$installed/version.php"; rm -rf "$tmp"' EXIT
           # Probe PHP lint using the same CI command as the positive gate.
-          printf '\n<?php invalid syntax !!!\n' >> plugin/version.php
+          printf '\nfunction broken( {\n' >> "$installed/version.php"
           if moodle-plugin-ci phplint > "$tmp/lint.log" 2>&1; then
             cat "$tmp/lint.log"; exit 1
           fi
           cat "$tmp/lint.log"
           grep -Eiq 'parse error|syntax error|errors parsing' "$tmp/lint.log"
-          cp "$tmp/version.php" plugin/version.php
+          cp "$tmp/version.php" "$installed/version.php"
           # Probe coding standards without breaking PHP syntax.
-          printf '\nfunction BADqualityTest(){return 1;}\n' >> plugin/version.php
-          php -l plugin/version.php
+          printf '\nfunction BADqualityTest(){return 1;}\n' >> "$installed/version.php"
+          php -l "$installed/version.php"
           if moodle-plugin-ci phpcs --max-warnings 0 > "$tmp/style.log" 2>&1; then
             cat "$tmp/style.log"; exit 1
           fi
           cat "$tmp/style.log"
           grep -Eiq 'ERROR|WARNING' "$tmp/style.log"
-          cp "$tmp/version.php" plugin/version.php
+          cp "$tmp/version.php" "$installed/version.php"
           # Force a real assertion failure, not a bootstrap error.
           sed -i 's/assertSame(4, 2 + 2)/assertSame(5, 2 + 2)/' "$installed/tests/smoke_test.php"
           grep -F 'assertSame(5, 2 + 2)' "$installed/tests/smoke_test.php"
-          if (cd moodle && php vendor/bin/phpunit --testsuite local_qualitytest_testsuite) > "$tmp/unit.log" 2>&1; then
+          if moodle-plugin-ci phpunit --fail-on-warning > "$tmp/unit.log" 2>&1; then
             cat "$tmp/unit.log"; exit 1
           fi
           cat "$tmp/unit.log"
           grep -F 'Failed asserting that 4 is identical to 5' "$tmp/unit.log"
           cp "$tmp/smoke.php" "$installed/tests/smoke_test.php"
           # Remove the required privacy interface from the provider declaration.
-          sed -i 's/ implements \\\\core_privacy\\\\local\\\\metadata\\\\null_provider//' "$installed/classes/privacy/provider.php"
+          sed -i 's/^class provider implements .* {/class provider {/' "$installed/classes/privacy/provider.php"
           if grep -Fq 'implements' "$installed/classes/privacy/provider.php"; then
             echo 'Privacy mutation not applied'; exit 1
           fi
