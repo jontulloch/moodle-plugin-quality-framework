@@ -43,6 +43,9 @@ jobs:
                   f.write('No test results available.\n')
               f.write('\nScreenshots are review evidence, not a visual regression gate. Resource budgets are fixture-specific; no field Core Web Vitals, WCAG conformance or human usability claims.\n')
           PY
+      - name: Generate readable report
+        if: always()
+        run: python3 report.py
       - name: Upload synthetic UX evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
