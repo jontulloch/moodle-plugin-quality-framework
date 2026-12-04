@@ -1,2 +1,30 @@
-# moodle-plugin-quality-framework
-A reusable quality assurance framework for Moodle plugin development, integrating security, privacy, accessibility, usability, digital frugality, automated testing, compatibility and release management.
+# Moodle Plugin Quality Framework
+
+Reusable, evidence-based quality assurance for Moodle plugin development. Phase 1 establishes standards and templates; executable CI, browser testing, packaging and portfolio adoption are subsequent phases.
+
+## Start here
+
+1. Read the [quality framework](standards/QUALITY_FRAMEWORK.md).
+2. Copy [AGENTS.md](templates/AGENTS.md), [quality checklist](templates/QUALITY_CHECKLIST.md) and [PR template](templates/PULL_REQUEST_TEMPLATE.md) into a plugin repository. Pin the framework revision you adopt.
+3. Define supported Moodle/PHP/database versions, critical tasks, risks and performance budgets.
+4. Record evidence on each PR and use the [release checklist](templates/RELEASE_CHECKLIST.md) before publication.
+
+## Standards
+- [Architecture](standards/ARCHITECTURE_STANDARD.md)
+- [Security](standards/SECURITY_STANDARD.md)
+- [Privacy](standards/PRIVACY_STANDARD.md)
+- [Testing](standards/TESTING_STANDARD.md)
+- [UX and accessibility](standards/UX_ACCESSIBILITY_STANDARD.md)
+- [Digital frugality](standards/DIGITAL_FRUGALITY_STANDARD.md)
+- [Performance](standards/PERFORMANCE_STANDARD.md)
+- [Compatibility](standards/COMPATIBILITY_STANDARD.md)
+- [Release](standards/RELEASE_STANDARD.md)
+
+## Roadmap
+1. Standards and templates (this PR).
+2. Reusable Moodle CI and security/privacy checks.
+3. Browser accessibility, performance and visual regression pilot.
+4. Verified installation packaging and release automation.
+5. Incremental portfolio adoption and scheduled compatibility checks.
+
+Not a certification scheme or a Moodle plugin. No claims of GDPR/WCAG compliance or Marketplace awards are made by adopting this framework. Use synthetic data in public CI. GPL-3.0; see LICENSE.
