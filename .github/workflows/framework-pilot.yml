@@ -1,0 +1,42 @@
+name: Framework pilot
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  moodle:
+    uses: ./.github/workflows/moodle-ci.yml
+    with:
+      component: local_qualitytest
+      plugin_path: fixtures/local_qualitytest
+      require_phpunit: true
+      pilot_negative: true
+  dependencies:
+    uses: ./.github/workflows/dependency-audit.yml
+  dependency-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify npm audit rejects a known vulnerable version
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          npm init -y
+          npm install --package-lock-only --ignore-scripts --no-audit lodash@4.17.20
+          if npm audit --audit-level=high --json > audit.json; then
+            echo 'Expected vulnerable dependency to be rejected'; exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          data = json.load(open("audit.json"))
+          item = data.get("vulnerabilities", {}).get("lodash", {})
+          assert item.get("severity") in ("high", "critical"), data
+          PY
+          echo 'Expected lodash advisory detected; dependency was never executed.' >> "$GITHUB_STEP_SUMMARY"
