@@ -59,6 +59,9 @@ jobs:
       - name: Test installed Moodle
         working-directory: ux
         run: npx playwright test --config=moodle.config.cjs
+      - name: Lighthouse lab diagnostics
+        working-directory: ux
+        run: node lighthouse-pilot.mjs
       - name: Remove synthetic authentication state
         if: always()
         run: rm -rf ux/.auth
