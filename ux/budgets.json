@@ -1,0 +1,11 @@
+{
+  "maxRequests": 5,
+  "maxDecodedBodyBytes": 12000,
+  "maxTaskInteractions": 3,
+  "viewports": [
+    320,
+    390,
+    768,
+    1280
+  ]
+}

@@ -1,0 +1,24 @@
+# Phase 3: UX quality pilot
+
+The first increment tests a standalone synthetic feedback interface, served on loopback only. It is not an installed Moodle page; this isolates browser tooling and avoids modifying the validated PHP fixture. The next increment must exercise real Moodle pages with synthetic users, using the public web root, before reusable plugin adoption.
+
+## Initial automated checks
+- axe-core WCAG 2.x A/AA tags in initial and filtered states at 320, 390, 768 and 1280 CSS px.
+- Horizontal overflow, keyboard focus and task completion.
+- Resource timing entry counts and decoded body size, with illustrative fixture-specific budgets. These are not wire bytes or complete network request counts. Scripted keyboard actions are not observed human effort.
+- Screenshots, JSON results, failure traces and summary.
+- Controlled negative probes for missing accessible name, horizontal overflow and excess resource bytes. Check intended defect, not an arbitrary failure.
+
+## Acceptance and remaining work
+Verify all jobs and actual probe results. Direct npm versions are pinned; resolve and review the generated lockfile, commit it and use npm ci before final acceptance. Screenshots are evidence only until reviewed baselines and comparison gates exist. Add real Moodle browser journeys, visual regression, Lighthouse lab diagnostics and baseline-relative resource budgets. No field INP or 75th-percentile performance claim from lab tests. Human WCAG review, screen reader testing, SUS, Paas/NASA-TLX, heuristic review and institutional approval remain manual. No production data or proprietary theme code.
+
+Phase 2 evidence: https://github.com/jontulloch/moodle-plugin-quality-framework/actions/runs/47329539625 (six jobs passed; PHPUnit deprecations remain).
+
+## Increment 3.2
+Added an authenticated read-only synthetic feedback page in the Moodle fixture and a separate disposable Boost/MariaDB browser job. Guest denial, four viewport widths, keyboard filtering, scoped axe scans and controlled defects are tested. Page-wide overflow is recorded separately for theme review. Each job now creates a portable HTML summary and a detailed Playwright HTML report with attachments. Extract the artifact and open quality-report.html; keep its report folders alongside it. Reports are per job, not yet a consolidated release report. Visual screenshots are evidence only, pending baseline approval; no comparison gate yet. Dependency lockfile review and Lighthouse remain outstanding. Runtime results pending.
+
+## Increment 3.3: visual comparison and lab performance
+Visual candidates at four widths, comparison against explicitly committed approved baselines, controlled pixel-change probe and provisional 0.5% threshold. Until approved, visual status is Untested. Lighthouse runs with the synthetic student session in a separate local Chromium process; records lab LCP, CLS, FCP, TBT and performance score. No field INP claims. Resource measurements compare three fresh contexts for dashboard and plugin; this is descriptive only, not an equivalent baseline or causal overhead estimate. HTML report links to candidate images, diff and Lighthouse evidence. Runtime verification pending. Release-wide technical consolidation, dependency lockfile, equivalent control page and budget gates remain outstanding.
+
+## Consolidated pilot increment
+One parent workflow calls the three existing pilot workflows and produces an always-run consolidated HTML artifact from same-run evidence. Missing evidence remains Untested; workflow aggregate outcomes are not individual check certification. Open index.html after extracting the artifact. The matched control is the same authenticated Moodle page and shell with fixture content omitted. Median paired resource differences and single-run Lighthouse metrics use provisional configurable fixture budgets. No baseline images approved yet. Dependency lockfile review, reusable cross-repository UX onboarding and release attachment remain outstanding.

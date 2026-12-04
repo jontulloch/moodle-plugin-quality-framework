@@ -1,0 +1,15 @@
+{
+  "name": "moodle-quality-ux-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@axe-core/playwright": "4.11.0",
+    "lighthouse": "12.8.2",
+    "pixelmatch": "7.1.0",
+    "pngjs": "7.0.0"
+  }
+}
