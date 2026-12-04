@@ -50,7 +50,10 @@ if (!$control) {
     echo html_writer::start_tag('form', ['method' => 'get', 'action' => new moodle_url('/local/qualitytest/index.php')]);
     echo html_writer::tag('label', get_string('categorylabel', 'local_qualitytest'), ['for' => 'quality-category']);
     echo html_writer::select($options, 'category', $category, false, ['id' => 'quality-category']);
-    echo html_writer::tag('button', get_string('applyfilter', 'local_qualitytest'), ['type' => 'submit', 'class' => 'btn btn-primary']);
+    echo html_writer::tag('button', get_string('applyfilter', 'local_qualitytest'), [
+        'type' => 'submit',
+        'class' => 'btn btn-primary',
+    ]);
     echo html_writer::end_tag('form');
     foreach (['strength', 'action'] as $key) {
         if ($category !== 'all' && $category !== $key) {
