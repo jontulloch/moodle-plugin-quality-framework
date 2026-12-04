@@ -3,11 +3,14 @@ const AxeBuilder = require('@axe-core/playwright').default;
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const fixturePath = '/local/qualitytest/index.php';
 async function login(page) {
-    await page.goto('/login/index.php');
+    await page.goto(fixturePath);
+    await expect(page.locator('#loginbtn')).toBeVisible();
     await page.locator('#username').fill('qualitystudent');
     await page.locator('#password').fill('Synthetic-Pilot-Only-123!');
     await page.locator('#loginbtn').click();
-    await page.waitForURL(url => !url.pathname.includes('/login/index.php'));
+    await expect(page.locator('#loginbtn'), 'Login form should disappear after successful authentication').toHaveCount(0, { timeout: 15000 });
+    await page.goto(fixturePath);
+    await expect(page.locator('#quality-fixture'), 'Authenticated synthetic feedback must be visible').toBeVisible({ timeout: 15000 });
 }
 async function scan(page, info, name) {
     const result = await new AxeBuilder({ page }).include('#quality-fixture').withTags(tags).analyze();

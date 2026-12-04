@@ -43,7 +43,7 @@ jobs:
           test -f "$cli/install.php"
           php "$cli/install.php" --non-interactive --agree-license --wwwroot=http://127.0.0.1:8766 --dataroot="$RUNNER_TEMP/moodledata" --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle --dbuser=root --dbpass=synthetic-db-password --fullname='Synthetic Moodle' --shortname=Pilot --adminuser=admin --adminpass='Synthetic-Admin-Only-123!' --adminemail=admin@example.invalid
           php "$cli/cfg.php" --name=theme --set=boost
-          php -r 'define("CLI_SCRIPT", true); require "moodle/config.php"; require_once($CFG->dirroot . "/user/lib.php"); $u=(object)["username"=>"qualitystudent","password"=>"Synthetic-Pilot-Only-123!","firstname"=>"Synthetic","lastname"=>"Student","email"=>"student@example.invalid","auth"=>"manual","confirmed"=>1]; user_create_user($u);'
+          php -r 'define("CLI_SCRIPT", true); require "moodle/config.php"; require_once($CFG->dirroot . "/user/lib.php"); $u=(object)["username"=>"qualitystudent","password"=>"Synthetic-Pilot-Only-123!","firstname"=>"Synthetic","lastname"=>"Student","email"=>"student@example.com","city"=>"London","country"=>"GB","auth"=>"manual","confirmed"=>1]; $id = user_create_user($u, false); $user = $DB->get_record("user", ["id" => $id], "*", MUST_EXIST); update_internal_user_password($user, "Synthetic-Pilot-Only-123!"); $user = $DB->get_record("user", ["id" => $id], "*", MUST_EXIST); if (!validate_internal_user_password($user, "Synthetic-Pilot-Only-123!")) { throw new RuntimeException("Synthetic password verification failed"); }'
           php -S 127.0.0.1:8766 -t moodle/public > "$RUNNER_TEMP/moodle-server.log" 2>&1 &
           for attempt in {1..60}; do
             if curl -fsS http://127.0.0.1:8766/login/index.php >/dev/null; then exit 0; fi
@@ -59,6 +59,10 @@ jobs:
       - name: Test installed Moodle
         working-directory: ux
         run: npx playwright test --config=moodle.config.cjs
+      - name: Moodle server diagnostics on failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/moodle-server.log" ]; then tail -n 100 "$RUNNER_TEMP/moodle-server.log"; fi
       - name: Generate readable report
         if: always()
         run: python3 ux/report.py
