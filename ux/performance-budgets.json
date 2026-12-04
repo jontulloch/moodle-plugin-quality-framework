@@ -1,0 +1,14 @@
+{
+  "resource": {
+    "maxAdditionalEntries": 15,
+    "maxAdditionalDecodedBytes": 150000,
+    "maxAdditionalTransferBytes": 150000
+  },
+  "lab": {
+    "minScore": 0.8,
+    "maxLcpMs": 3000,
+    "maxCls": 0.1,
+    "maxTbtMs": 500,
+    "maxFcpMs": 2500
+  }
+}

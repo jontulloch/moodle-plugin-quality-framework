@@ -25,12 +25,17 @@ try {
     fs.mkdirSync('results/lighthouse',{recursive:true});
     fs.writeFileSync('results/lighthouse/index.html',result.report[0]);
     const audits=result.lhr.audits;
-    const metrics={status:'Observed only',score:result.lhr.categories.performance.score,
+    const metrics={status:'Untested',score:result.lhr.categories.performance.score,
         lcpMs:audits['largest-contentful-paint']?.numericValue,
         cls:audits['cumulative-layout-shift']?.numericValue,
         tbtMs:audits['total-blocking-time']?.numericValue,
         fcpMs:audits['first-contentful-paint']?.numericValue,
-        limitation:'Single lab run, not field Core Web Vitals or INP. No performance gate yet.'};
+        limitation:'Single lab run, not field Core Web Vitals or INP. Provisional fixture-specific budgets.'};
+    const budget=JSON.parse(fs.readFileSync('performance-budgets.json','utf8')).lab;
+    const checks=[['score',budget.minScore,true],['lcpMs',budget.maxLcpMs,false],['cls',budget.maxCls,false],['tbtMs',budget.maxTbtMs,false],['fcpMs',budget.maxFcpMs,false]];
+    metrics.budgets=budget;
+    metrics.status=checks.every(([key,limit,min])=>Number.isFinite(metrics[key])&&(min?metrics[key]>=limit:metrics[key]<=limit))?'Pass':'Fail';
     fs.writeFileSync('results/lighthouse/metrics.json',JSON.stringify(metrics,null,2));
     console.log(JSON.stringify(metrics));
+    if(metrics.status==='Fail') process.exitCode=1;
 }finally{chrome.kill();}

@@ -25,6 +25,7 @@
 require_once(__DIR__ . '/../../config.php');
 
 require_login();
+$control = optional_param('control', false, PARAM_BOOL);
 $category = optional_param('category', 'all', PARAM_ALPHA);
 if (!in_array($category, ['all', 'strength', 'action'], true)) {
     $category = 'all';
@@ -41,23 +42,25 @@ foreach (['all', 'strength', 'action'] as $key) {
 }
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('feedbacktitle', 'local_qualitytest'));
-echo html_writer::start_tag('section', [
-    'id' => 'quality-fixture',
-    'aria-label' => get_string('feedbacktitle', 'local_qualitytest'),
-]);
-echo html_writer::start_tag('form', ['method' => 'get', 'action' => new moodle_url('/local/qualitytest/index.php')]);
-echo html_writer::tag('label', get_string('categorylabel', 'local_qualitytest'), ['for' => 'quality-category']);
-echo html_writer::select($options, 'category', $category, false, ['id' => 'quality-category']);
-echo html_writer::tag('button', get_string('applyfilter', 'local_qualitytest'), ['type' => 'submit', 'class' => 'btn btn-primary']);
-echo html_writer::end_tag('form');
-foreach (['strength', 'action'] as $key) {
-    if ($category !== 'all' && $category !== $key) {
-        continue;
+if (!$control) {
+    echo html_writer::start_tag('section', [
+        'id' => 'quality-fixture',
+        'aria-label' => get_string('feedbacktitle', 'local_qualitytest'),
+    ]);
+    echo html_writer::start_tag('form', ['method' => 'get', 'action' => new moodle_url('/local/qualitytest/index.php')]);
+    echo html_writer::tag('label', get_string('categorylabel', 'local_qualitytest'), ['for' => 'quality-category']);
+    echo html_writer::select($options, 'category', $category, false, ['id' => 'quality-category']);
+    echo html_writer::tag('button', get_string('applyfilter', 'local_qualitytest'), ['type' => 'submit', 'class' => 'btn btn-primary']);
+    echo html_writer::end_tag('form');
+    foreach (['strength', 'action'] as $key) {
+        if ($category !== 'all' && $category !== $key) {
+            continue;
+        }
+        echo html_writer::start_tag('article', ['class' => 'card p-3 my-3', 'data-category' => $key]);
+        echo $OUTPUT->heading(get_string('category_' . $key, 'local_qualitytest'), 3);
+        echo html_writer::tag('p', get_string('comment_' . $key, 'local_qualitytest'));
+        echo html_writer::end_tag('article');
     }
-    echo html_writer::start_tag('article', ['class' => 'card p-3 my-3', 'data-category' => $key]);
-    echo $OUTPUT->heading(get_string('category_' . $key, 'local_qualitytest'), 3);
-    echo html_writer::tag('p', get_string('comment_' . $key, 'local_qualitytest'));
-    echo html_writer::end_tag('article');
+    echo html_writer::end_tag('section');
 }
-echo html_writer::end_tag('section');
 echo $OUTPUT->footer();

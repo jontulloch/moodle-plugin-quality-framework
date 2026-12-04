@@ -6,6 +6,8 @@ const fixturePath = '/local/qualitytest/index.php';
 const root = path.resolve(__dirname, '../results/visual');
 const approved = path.resolve(__dirname, '../baselines');
 const threshold = 0.005;
+const budgets = require('../performance-budgets.json').resource;
+const controlPath = fixturePath+'?control=1';
 async function capture(page) {
     await page.evaluate(() => document.fonts.ready);
     return page.locator('#quality-fixture').screenshot({animations:'disabled', caret:'hide', scale:'css'});
@@ -68,20 +70,26 @@ test('measure relative resource footprint of synthetic feedback',async ({browser
     const samples=[];
     for(let i=0;i<3;i++){
         const pair={};
-        for(const [key,url] of [['reference','/my/'],['plugin',fixturePath]]){
+        for(const [key,url] of [['reference',controlPath],['plugin',fixturePath]]){
             const context=await browser.newContext({storageState:'.auth/student.json',viewport:{width:1280,height:900}});
             try{
                 const page=await context.newPage();
                 pair[key]=await measure(page,url);
                 expect(new URL(page.url()).pathname).not.toContain('/login/');
                 if(key==='plugin') await expect(page.locator('#quality-fixture')).toBeVisible();
+                else await expect(page.locator('#quality-fixture')).toHaveCount(0);
             }finally{await context.close();}
         }
         samples.push(pair);
     }
-    const result={status:'Observed only',reference:'/my/',plugin:fixturePath,samples,
-        limitation:'Dashboard is not an equivalent control page. Differences are descriptive, not attributable plugin overhead. No gate yet.'};
+    const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
+    const deltas={};
+    for(const key of ['entries','decodedBytes','transferBytes']) deltas[key]=median(samples.map(s=>s.plugin[key]-s.reference[key]));
+    const pass=deltas.entries<=budgets.maxAdditionalEntries && deltas.decodedBytes<=budgets.maxAdditionalDecodedBytes && deltas.transferBytes<=budgets.maxAdditionalTransferBytes;
+    const result={status:pass?'Pass':'Fail',reference:controlPath,plugin:fixturePath,samples,deltas,budgets,
+        limitation:'Matched Moodle shell with fixture content omitted; median of three fresh-context pairs. Resource Timing is not a full network trace. Provisional fixture-specific budgets.'};
     fs.mkdirSync(path.dirname(root),{recursive:true});
     fs.writeFileSync(path.join(path.dirname(root),'relative-resources.json'),JSON.stringify(result,null,2));
     await info.attach('relative-resources',{body:JSON.stringify(result,null,2),contentType:'application/json'});
+    expect(pass).toBe(true);
 });

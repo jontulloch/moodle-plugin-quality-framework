@@ -1,9 +1,6 @@
 name: Installed Moodle UX pilot
 on:
-  pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
