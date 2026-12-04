@@ -1,0 +1,3 @@
+# Testing
+
+Use Moodle Plugin CI, PHPUnit and appropriate Behat/browser tests. Cover happy paths, invalid input, permissions, cross-context denial, failures, upgrades and regression risks. Test supported Moodle/PHP/database combinations. Use isolated synthetic fixtures and reproducible versions; no production credentials. Report exact commit, commands, environment, results and skipped tests. Preserve existing tests, require agreed checks before merge and investigate flakes. Automated checks do not replace human acceptance. Include Moodle Privacy API tests where applicable. Target Automated testing support award.

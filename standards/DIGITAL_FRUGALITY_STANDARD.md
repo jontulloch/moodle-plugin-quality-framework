@@ -1,0 +1,3 @@
+# Digital frugality
+
+Minimise unnecessary complexity, not useful functionality. Establish a baseline and per-plugin budgets for task screens/clicks, required fields, duplicated UI, decisions, JS/CSS bytes, requests, transferred bytes, dependencies, database queries and processing overhead. Define units, test fixture, measurement method and threshold before comparison. Count justified safeguards separately; never remove confirmation, accessibility or security features just to improve counts. Prefer native components and scoped asset loading. Record before/after values, exceptions and rationale. No universal frugality score is claimed.
