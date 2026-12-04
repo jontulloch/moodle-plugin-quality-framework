@@ -8,7 +8,13 @@ async function login(page) {
     await page.locator('#username').fill('qualitystudent');
     await page.locator('#password').fill('Synthetic-Pilot-Only-123!');
     await page.locator('#loginbtn').click();
-    await expect(page.locator('#loginbtn'), 'Login form should disappear after successful authentication').toHaveCount(0, { timeout: 15000 });
+    try {
+        await expect(page.locator('#loginbtn'), 'Login form should disappear after successful authentication').toHaveCount(0, { timeout: 15000 });
+    } catch (error) {
+        const messages = await page.locator('#loginerrormessage, .loginerrors, .alert-danger, [role="alert"]').allTextContents();
+        console.log('Synthetic login diagnostics:', JSON.stringify({ path: new URL(page.url()).pathname, messages }));
+        throw error;
+    }
     await page.goto(fixturePath);
     await expect(page.locator('#quality-fixture'), 'Authenticated synthetic feedback must be visible').toBeVisible({ timeout: 15000 });
 }
