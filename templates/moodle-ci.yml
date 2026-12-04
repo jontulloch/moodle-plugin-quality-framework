@@ -1,0 +1,18 @@
+# Copy to .github/workflows/quality.yml and replace FRAMEWORK_COMMIT with a reviewed SHA.
+name: Plugin quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  moodle:
+    uses: jontulloch/moodle-plugin-quality-framework/.github/workflows/moodle-ci.yml@FRAMEWORK_COMMIT
+    with:
+      component: local_example
+      require_phpunit: true
+      require_behat: false
+  dependencies:
+    uses: jontulloch/moodle-plugin-quality-framework/.github/workflows/dependency-audit.yml@FRAMEWORK_COMMIT
