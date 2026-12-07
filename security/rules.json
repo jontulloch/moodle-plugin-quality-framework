@@ -64,6 +64,136 @@
         "cwe": "CWE-79",
         "confidence": "MEDIUM"
       }
+    },
+    {
+      "id": "moodle-dml-raw-input",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "$DB->get_records_sql($SQL, ...)"
+            },
+            {
+              "focus-metavariable": "$SQL"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "$DB->get_record_sql($SQL, ...)"
+            },
+            {
+              "focus-metavariable": "$SQL"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "$DB->execute($SQL, ...)"
+            },
+            {
+              "focus-metavariable": "$SQL"
+            }
+          ]
+        }
+      ],
+      "pattern-sanitizers": [],
+      "message": "Untrusted request data reaches a Moodle SQL argument; use bound parameters.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-89",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-raw-echo",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "pattern": "echo $VALUE;"
+        }
+      ],
+      "pattern-sanitizers": [
+        {
+          "pattern": "s(...)",
+          "exact": true
+        },
+        {
+          "pattern": "htmlspecialchars(...)",
+          "exact": true
+        }
+      ],
+      "message": "Raw request data reaches HTML output; use context-appropriate escaping.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-79",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "javascript-url-html-insertion",
+      "languages": [
+        "javascript"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "location.search"
+        },
+        {
+          "pattern": "window.location.search"
+        },
+        {
+          "pattern": "location.hash"
+        },
+        {
+          "pattern": "window.location.hash"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "$NODE.insertAdjacentHTML($POSITION, $VALUE)"
+            },
+            {
+              "focus-metavariable": "$VALUE"
+            }
+          ]
+        }
+      ],
+      "pattern-sanitizers": [],
+      "message": "URL-derived data reaches HTML insertion; prefer text rendering.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-79",
+        "confidence": "MEDIUM"
+      }
     }
   ]
 }

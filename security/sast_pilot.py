@@ -61,7 +61,7 @@ def main():
         "runId":os.getenv("GITHUB_RUN_ID",""),"tool":"Semgrep CE","version":VERSION,
         "ruleDigest":hashlib.sha256(RULES.read_bytes()).hexdigest(),"ruleCount":len(EXPECTED),
         "scope":"fixtures/local_qualitytest PHP and JavaScript files only",
-        "status":"Fail","limitation":"Selected syntactic patterns only; no proof of exploitability or security compliance. Mustache/inline template JS and other file types excluded. All matches require contextual review."}
+        "status":"Fail","limitation":"Selected syntactic patterns and limited intraprocedural taint analysis only; no proof of exploitability or security compliance. Mustache/inline template JS and other file types excluded. All matches require contextual review."}
     stage="version"
     try:
         version=subprocess.check_output(["semgrep","--version"],text=True,timeout=60).strip()
@@ -84,7 +84,7 @@ def main():
         if str(exc) in safe or (isinstance(exc,ValueError) and str(exc).startswith("Scanner execution failed: exit ")):
             result["diagnostic"]=str(exc)
     out.write_text(json.dumps(result,indent=2),encoding="utf-8")
-    print(json.dumps({"status":result["status"],"ruleCount":result["ruleCount"],"error":result.get("error"),"stage":result.get("stage"),"diagnostic":result.get("diagnostic"),"completedScopes":[k for k in ("clean","defective","normal") if k in result]}))
+    print(json.dumps({"status":result["status"],"ruleCount":result["ruleCount"],"error":result.get("error"),"stage":result.get("stage"),"diagnostic":result.get("diagnostic"),"completedScopes":[k for k in ("clean","defective","normal") if k in result],"scopeCounts":{k:{"files":result[k]["scannedFiles"],"findings":len(result[k]["findings"])} for k in ("clean","defective","normal") if k in result},"probeRules":sorted(f["rule"] for f in result.get("defective",{}).get("findings",[]))}))
     return result["status"]=="Fail"
 if __name__=="__main__":
     sys.exit(main())
