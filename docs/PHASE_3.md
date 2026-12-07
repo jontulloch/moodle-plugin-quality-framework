@@ -49,3 +49,7 @@ See [audit findings](ACCESSIBILITY_FRAMEWORK_AUDIT.md). Source review and initia
 
 ## Phase 3A.7: targeted audit remediation
 See audit follow-up. Adds explicit native Behat execution evidence, a controlled offscreen layout probe and targeted W3C mapping review. Remaining manual and reproducibility actions are retained, not marked closed. CI pending.
+
+
+## Phase 3B: security assurance architecture
+See [security assurance architecture](PHASE_3B_SECURITY_ARCHITECTURE.md) for proposed standards, threat boundaries, nine increments, evidence contract and release policy. Architecture only; new security checks are not implemented yet.
