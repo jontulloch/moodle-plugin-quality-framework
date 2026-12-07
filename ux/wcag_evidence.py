@@ -57,7 +57,7 @@ def matrix(access,records,issues):
         overall="Fail" if auto_fail or m=="Fail" or open_issue else "Partial" if auto_review or m=="Partial" or (auto_pass and m=="Untested") or (m=="N/A" and auto_pass) else m if m in ("Pass","N/A") else "Untested"
         rows.append({**criterion,"automated":auto,"manual":m,"overall":overall,
                      "counts":counts,"tests":[{"id":t["id"],"status":t["status"]} for t in tests],
-                     "notes":manual.get("notes",""),"evidence":manual.get("evidence","")})
+                     "openIssue":open_issue,"notes":manual.get("notes",""),"evidence":manual.get("evidence","")})
     return rows
 
 def counts(rows):

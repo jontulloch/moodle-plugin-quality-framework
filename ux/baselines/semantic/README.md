@@ -1,0 +1,2 @@
+# Semantic references
+Review the initial.yaml and dialogue.yaml candidates from an identified successful CI artifact, including Moodle and Playwright versions and browser environment. Explicitly approve and commit both YAML files here before enabling requireApprovedBaselines. Never automatically overwrite references in CI. The exact comparison deliberately detects name, role, state and order changes; legitimate changes require review. These browser representations are not screen reader transcripts.

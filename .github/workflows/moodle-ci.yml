@@ -216,7 +216,7 @@ jobs:
       - name: Behat features (Chrome)
         id: behat
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.coverage.outputs.behat == 'true' }}
-        run: moodle-plugin-ci behat --profile chrome --scss-deprecations
+        run: moodle-plugin-ci behat --profile chrome --scss-deprecations --start-servers --auto-rerun=0
 
       - name: Upload Behat failure artifacts
         if: ${{ failure() && steps.behat.outcome == 'failure' }}

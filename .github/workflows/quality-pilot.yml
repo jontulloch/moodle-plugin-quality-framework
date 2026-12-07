@@ -39,7 +39,7 @@ jobs:
             gh run download "$GITHUB_RUN_ID" --name "$artifact" --dir "consolidated/$artifact" || echo "Evidence unavailable: $artifact"
           done
       - name: Verify accessibility evidence logic
-        run: python3 -m unittest discover -s ux -p test_wcag_evidence.py
+        run: python3 -m unittest discover -s ux -p 'test_*.py'
       - name: Generate consolidated assessment
         if: always()
         env:
@@ -48,6 +48,11 @@ jobs:
           STANDALONE: ${{ needs.standalone.result }}
           INSTALLED: ${{ needs.installed.result }}
         run: python3 ux/consolidate.py consolidated
+      - name: Enforce accessibility evidence gates
+        if: always()
+        env:
+          BEHAT_RESULT: ${{ needs.technical.result }}
+        run: python3 ux/accessibility_gate.py consolidated "$BEHAT_RESULT"
       - name: Upload consolidated report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
