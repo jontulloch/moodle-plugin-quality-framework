@@ -12,8 +12,9 @@ class GateTests(unittest.TestCase):
           "probes":[{"name":n,"detected":True} for n in self.policy["requiredAxeProbes"]]}
         self.baselines={n:{"candidate":True,"status":"Untested"} for n in ("initial","dialogue")}
         self.baselines["probeDetected"]=True
+        self.behat=[{"php":p,"database":d,"axeEnabled":True,"scenarios":1,"steps":5,"exitCode":0} for p in ("8.3","8.4") for d in ("mariadb","pgsql")]
     def result(self,behat="success",manual=None):
-        return evaluate(self.access,self.policy,self.baselines,behat,manual)
+        return evaluate(self.access,self.policy,self.baselines,behat,manual,behat_records=self.behat)
     def test_pilot_requires_review(self):
         self.assertEqual(self.result()["status"],"Pass")
         self.assertEqual(self.result()["releaseReadiness"],"Review required")
@@ -62,11 +63,17 @@ class GateTests(unittest.TestCase):
         self.baselines.pop("probeDetected")
         self.assertEqual(self.result()["status"],"Fail")
     def test_installed_failure(self):
-        self.assertEqual(evaluate(self.access,self.policy,self.baselines,"success",installed="failure")["status"],"Fail")
+        self.assertEqual(evaluate(self.access,self.policy,self.baselines,"success",installed="failure",behat_records=self.behat)["status"],"Fail")
     def test_invalid_manual_record(self):
-        self.assertEqual(evaluate(self.access,self.policy,self.baselines,"success",review_error=True)["status"],"Fail")
+        self.assertEqual(evaluate(self.access,self.policy,self.baselines,"success",review_error=True,behat_records=self.behat)["status"],"Fail")
     def test_invalid_baseline_status(self):
         self.baselines["initial"]["status"]="Unknown"
+        self.assertEqual(self.result()["status"],"Fail")
+    def test_disabled_native_axe(self):
+        self.behat[0]["axeEnabled"]=False
+        self.assertEqual(self.result()["status"],"Fail")
+    def test_missing_native_matrix(self):
+        self.behat.pop()
         self.assertEqual(self.result()["status"],"Fail")
 if __name__=="__main__":
     unittest.main()

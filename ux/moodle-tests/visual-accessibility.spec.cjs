@@ -43,6 +43,7 @@ async function usable(page,region,details){
     details.layout=await layout(region);
     expect(details.layout.overflow).toEqual([]);
     expect(details.layout.clipped).toEqual([]);
+    expect(details.layout.outside).toEqual([]);
 }
 test('simulated 200 percent text enlargement',async({page},info)=>{
     await page.setViewportSize({width:1280,height:900});
@@ -149,5 +150,15 @@ test('deliberate undersized target detected',async({page},info)=>{
         await save.evaluate(el=>el.style.cssText='width:12px;height:12px;min-width:0;min-height:0;padding:0;border:0;overflow:hidden');
         details.target=await targetSize(save);
         expect(details.target.meets24).toBe(false);
+    },true);
+});
+
+test('deliberate offscreen control detected',async({page},info)=>{
+    await page.setViewportSize({width:320,height:900});
+    await scenario(page,info,'probe-offscreen',['1.4.10'],async(region,details)=>{
+        expect((await layout(region)).outside).toEqual([]);
+        await region.getByRole('button',{name:'Save note'}).evaluate(el=>el.style.transform='translateX(-2000px)');
+        details.layout=await layout(region);
+        expect(details.layout.outside).toContain('BUTTON');
     },true);
 });

@@ -45,3 +45,7 @@ Required evidence policy validates nine scans, nine interaction and ten visual r
 
 ## Phase 3A.6: accessibility framework audit
 See [audit findings](ACCESSIBILITY_FRAMEWORK_AUDIT.md). Source review and initial hardening implemented; CI verification and listed residual actions remain pending. This is not an external audit.
+
+
+## Phase 3A.7: targeted audit remediation
+See audit follow-up. Adds explicit native Behat execution evidence, a controlled offscreen layout probe and targeted W3C mapping review. Remaining manual and reproducibility actions are retained, not marked closed. CI pending.

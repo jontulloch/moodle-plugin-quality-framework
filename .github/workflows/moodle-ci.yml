@@ -216,7 +216,30 @@ jobs:
       - name: Behat features (Chrome)
         id: behat
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.coverage.outputs.behat == 'true' }}
-        run: moodle-plugin-ci behat --profile chrome --scss-deprecations --start-servers --auto-rerun=0
+        env:
+          PILOT: ${{ inputs.pilot_negative }}
+          PHP_MATRIX: ${{ matrix.php }}
+          DB_MATRIX: ${{ matrix.database }}
+        run: |
+          if [ "$PILOT" != true ]; then
+            moodle-plugin-ci behat --profile chrome --scss-deprecations --start-servers --auto-rerun=0
+            exit
+          fi
+          mkdir -p behat-evidence
+          set +e
+          moodle-plugin-ci behat --profile chrome --scss-deprecations --start-servers --auto-rerun=0 2>&1 | tee "$RUNNER_TEMP/behat-pilot.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          python3 source/ux/behat_evidence.py "$RUNNER_TEMP/behat-pilot.log" "behat-evidence/behat-$PHP_MATRIX-$DB_MATRIX.json" "$PHP_MATRIX" "$DB_MATRIX" "$code"
+
+      - name: Upload pilot Behat execution evidence
+        if: ${{ always() && inputs.pilot_negative }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: behat-evidence-${{ matrix.php }}-${{ matrix.database }}
+          path: behat-evidence/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload Behat failure artifacts
         if: ${{ failure() && steps.behat.outcome == 'failure' }}

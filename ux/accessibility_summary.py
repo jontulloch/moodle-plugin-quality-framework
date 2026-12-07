@@ -58,7 +58,7 @@ def interaction_status(ids):
 out.update(interactions=interactions,interactionStatus=interaction_status(interaction_ids),
            interactionProbeStatus=interaction_status(probe_ids))
 visual_ids={"text-enlargement","reflow-320","text-spacing","forced-colours","reduced-motion","focus-appearance","target-size"}
-visual_probe_ids={"probe-reflow","probe-clipping","probe-target-size"}
+visual_probe_ids={"probe-reflow","probe-clipping","probe-target-size","probe-offscreen"}
 visual=[json.loads(p.read_text()) for p in sorted((root/"visual-accessibility").glob("*.json"))]
 def visual_status(ids):
     records=[r for r in visual if r["id"] in ids]

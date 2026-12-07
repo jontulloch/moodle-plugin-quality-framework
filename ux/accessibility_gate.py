@@ -4,9 +4,10 @@ import sys
 from pathlib import Path
 from collections import Counter
 from wcag_evidence import IDS
+from behat_evidence import valid as valid_behat
 
 POLICY=Path(__file__).with_name("accessibility-policy.json")
-def evaluate(access,policy,baselines,behat,manual=None,*,installed="success",review_error=False):
+def evaluate(access,policy,baselines,behat,manual=None,*,installed="success",review_error=False,behat_records=None):
     blockers=[]
     reviews=[]
     def require(condition,message):
@@ -49,12 +50,18 @@ def evaluate(access,policy,baselines,behat,manual=None,*,installed="success",rev
     require(baselines.get("probeDetected") is True,"Semantic regression detector evidence missing or failed")
     if policy["requireBehat"]:
         require(behat=="success","Required Moodle-native Behat job did not pass")
+        records=behat_records or []
+        expected_matrix={(p,d) for p in ("8.3","8.4") for d in ("mariadb","pgsql")}
+        require(Counter((r.get("php"),r.get("database")) for r in records)==Counter(expected_matrix) and all(valid_behat(r) for r in records),"Required native Behat scenario/step or enabled-axe evidence missing or invalid")
     complete=manual is not None and len(manual)==len(IDS) and {r["id"] for r in manual}==IDS and all(r["overall"] in ("Pass","N/A") for r in manual)
     if not complete:
         (blockers if policy["requireManualCompletion"] else reviews).append("Complete criterion-level human assessment outstanding")
     if manual and any(row.get("manual")=="Fail" or row.get("openIssue") for row in manual):
         blockers.append("Unresolved human accessibility failure or issue")
     return {"status":"Fail" if blockers else "Pass","releaseReadiness":"Blocked" if blockers else "Review required" if reviews else "Eligible for formal review","blockers":blockers,"reviews":reviews}
+
+def read_behat(root):
+    return [json.loads(p.read_text()) for p in sorted(root.glob("behat-evidence-*/*.json"))]
 
 def main():
     root=Path(sys.argv[1])
@@ -64,7 +71,7 @@ def main():
     access=read("accessibility-summary.json",{})
     baseline=read("semantic-baselines.json",{})
     manual=read("wcag-evidence.json",{})
-    result=evaluate(access,json.loads(POLICY.read_text()),baseline,sys.argv[2],manual.get("criteria"),installed=sys.argv[3],review_error=manual.get("reviewError",True))
+    result=evaluate(access,json.loads(POLICY.read_text()),baseline,sys.argv[2],manual.get("criteria"),installed=sys.argv[3],review_error=manual.get("reviewError",True),behat_records=read_behat(root))
     (root/"accessibility-gate.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
     print(json.dumps(result,indent=2))
     return result["status"]!="Pass"

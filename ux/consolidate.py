@@ -4,7 +4,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from accessibility_gate import evaluate as evaluate_accessibility, POLICY
+from accessibility_gate import evaluate as evaluate_accessibility, POLICY, read_behat
 from wcag_evidence import matrix, review_record, counts as wcag_counts
 
 root = Path(sys.argv[1])
@@ -88,7 +88,7 @@ wcag_totals=wcag_counts(wcag_rows)
 wcag_status="Fail" if wcag_totals.get("Fail") else "Partial" if review_error or wcag_totals.get("Partial") or wcag_totals.get("Untested") else "Pass"
 add("WCAG criterion evidence review",wcag_status,
     "All 55 Level A and AA requirements are listed. Findings and unresolved issues cannot be overridden by a favourable manual result. Human evidence is a submitted assessment, not independent certification.")
-gate=evaluate_accessibility(access,json.loads(POLICY.read_text()),read(folder,"semantic-baselines.json") or {},os.getenv("TECHNICAL",""),wcag_rows,installed=os.getenv("INSTALLED",""),review_error=review_error)
+gate=evaluate_accessibility(access,json.loads(POLICY.read_text()),read(folder,"semantic-baselines.json") or {},os.getenv("TECHNICAL",""),wcag_rows,installed=os.getenv("INSTALLED",""),review_error=review_error,behat_records=read_behat(root))
 add("Accessibility regression and evidence gates",gate["status"],gate["releaseReadiness"]+". "+"; ".join(gate["blockers"]+gate["reviews"]))
 metrics=read(folder,"metrics.json")
 resources=read(folder,"relative-resources.json")

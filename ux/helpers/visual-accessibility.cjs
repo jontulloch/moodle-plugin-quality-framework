@@ -3,9 +3,12 @@ async function layout(locator){
     return locator.evaluate(root=>{
         const overflow=[];
         const clipped=[];
+        const outside=[];
+        const bounds=root.getBoundingClientRect();
         for(const el of [root,...root.querySelectorAll('*')]){
             const s=getComputedStyle(el),r=el.getBoundingClientRect();
             if(!r.width||!r.height||s.visibility==='hidden')continue;
+            if(el!==root && !el.closest('dialog[open]') && (r.left<bounds.left-2 || r.right>bounds.right+2)) outside.push(el.id||el.tagName);
             if(el.clientWidth>0 && el.scrollWidth>el.clientWidth+2 &&
                 !['INPUT','TEXTAREA','SELECT'].includes(el.tagName)){
                 overflow.push(el.id||el.tagName);
@@ -15,7 +18,7 @@ async function layout(locator){
                 clipped.push(el.id||el.tagName);
             }
         }
-        return {overflow,clipped,pageOverflow:document.documentElement.scrollWidth>innerWidth+2};
+        return {overflow,clipped,outside,pageOverflow:document.documentElement.scrollWidth>innerWidth+2};
     });
 }
 async function enlargeText(locator){

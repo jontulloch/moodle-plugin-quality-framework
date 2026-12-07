@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p consolidated
-          for artifact in ux-pilot-evidence moodle-ux-html-report; do
+          for artifact in ux-pilot-evidence moodle-ux-html-report behat-evidence-8.3-mariadb behat-evidence-8.3-pgsql behat-evidence-8.4-mariadb behat-evidence-8.4-pgsql; do
             mkdir -p "consolidated/$artifact"
             gh run download "$GITHUB_RUN_ID" --name "$artifact" --dir "consolidated/$artifact" || echo "Evidence unavailable: $artifact"
           done

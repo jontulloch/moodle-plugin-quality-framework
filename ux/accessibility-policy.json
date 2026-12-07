@@ -30,7 +30,8 @@
     "target-size",
     "probe-reflow",
     "probe-clipping",
-    "probe-target-size"
+    "probe-target-size",
+    "probe-offscreen"
   ],
   "requiredAxeProbes": [
     "unnamed-button",
