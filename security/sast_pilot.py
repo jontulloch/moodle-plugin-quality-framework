@@ -16,6 +16,8 @@ def inspect(data, expected_paths):
     if not isinstance(data,dict) or data.get("errors") != []:
         raise ValueError("Scanner errors or invalid output")
     scanned = data.get("paths",{}).get("scanned")
+    if isinstance(scanned,list):
+        scanned=[Path(p).as_posix() for p in scanned]
     if not isinstance(scanned,list) or set(scanned) != set(expected_paths):
         raise ValueError("Scanner coverage differs from expected PHP/JS files")
     if len(scanned)!=len(set(scanned)):
@@ -23,9 +25,10 @@ def inspect(data, expected_paths):
     findings=[]
     for item in data["results"]:
         rule=item["check_id"]
-        if rule not in EXPECTED or item["path"] not in scanned:
+        item_path=Path(item["path"]).as_posix()
+        if rule not in EXPECTED or item_path not in scanned:
             raise ValueError("Unexpected rule or path")
-        findings.append({"rule":rule,"path":item["path"],"line":item["start"]["line"],
+        findings.append({"rule":rule,"path":item_path,"line":item["start"]["line"],
             "severity":EXPECTED[rule]["severity"],"cwe":EXPECTED[rule]["metadata"]["cwe"]})
     return findings
 
@@ -36,7 +39,7 @@ def scan(target):
         raise ValueError("Empty scan scope")
     proc=subprocess.run(["semgrep","scan","--config",str(RULES),"--json","--strict",
         "--metrics=off","--disable-version-check","--no-git-ignore","--no-rewrite-rule-ids","--disable-nosem",
-        "--include=*.php","--include=*.js",target],cwd=ROOT,capture_output=True,text=True,timeout=180)
+        *paths],cwd=ROOT,capture_output=True,text=True,timeout=180)
     if proc.returncode:
         raise ValueError("Scanner execution failed: exit "+str(proc.returncode))
     return {"scannedFiles":len(paths),"findings":inspect(json.loads(proc.stdout),paths)}
@@ -59,19 +62,29 @@ def main():
         "ruleDigest":hashlib.sha256(RULES.read_bytes()).hexdigest(),"ruleCount":len(EXPECTED),
         "scope":"fixtures/local_qualitytest PHP and JavaScript files only",
         "status":"Fail","limitation":"Selected syntactic patterns only; no proof of exploitability or security compliance. Mustache/inline template JS and other file types excluded. All matches require contextual review."}
+    stage="version"
     try:
         version=subprocess.check_output(["semgrep","--version"],text=True,timeout=60).strip()
         if version!=VERSION:
             raise ValueError("Unexpected scanner version")
+        stage="clean"
         result["clean"]=scan("security/fixtures/clean")
+        stage="defective"
         result["defective"]=scan("security/fixtures/defective")
+        stage="normal"
         result["normal"]=scan("fixtures/local_qualitytest")
+        stage="evaluate"
         result["status"]=evaluate(result["clean"],result["defective"],result["normal"])
     except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError) as exc:
         # Do not export raw exception contents, which may include source.
         result["error"]=type(exc).__name__
+        result["stage"]=stage
+        # Only allow known, source-free diagnostic messages.
+        safe={"Scanner errors or invalid output","Scanner coverage differs from expected PHP/JS files","Duplicate scanned path","Unexpected rule or path","Empty scan scope","Unexpected scanner version"}
+        if str(exc) in safe or (isinstance(exc,ValueError) and str(exc).startswith("Scanner execution failed: exit ")):
+            result["diagnostic"]=str(exc)
     out.write_text(json.dumps(result,indent=2),encoding="utf-8")
-    print(json.dumps({"status":result["status"],"ruleCount":result["ruleCount"],"error":result.get("error")}))
+    print(json.dumps({"status":result["status"],"ruleCount":result["ruleCount"],"error":result.get("error"),"stage":result.get("stage"),"diagnostic":result.get("diagnostic"),"completedScopes":[k for k in ("clean","defective","normal") if k in result]}))
     return result["status"]=="Fail"
 if __name__=="__main__":
     sys.exit(main())
