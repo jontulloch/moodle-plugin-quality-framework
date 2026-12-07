@@ -38,8 +38,12 @@ jobs:
             mkdir -p "consolidated/$artifact"
             gh run download "$GITHUB_RUN_ID" --name "$artifact" --dir "consolidated/$artifact" || echo "Evidence unavailable: $artifact"
           done
+      - name: Verify accessibility evidence logic
+        run: python3 -m unittest discover -s ux -p test_wcag_evidence.py
       - name: Generate consolidated assessment
+        if: always()
         env:
+          QUALITY_SUBJECT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           TECHNICAL: ${{ needs.technical.result }}
           STANDALONE: ${{ needs.standalone.result }}
           INSTALLED: ${{ needs.installed.result }}

@@ -4,6 +4,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from wcag_evidence import matrix, review_record, counts as wcag_counts
 
 root = Path(sys.argv[1])
 root.mkdir(exist_ok=True)
@@ -75,6 +76,17 @@ add("Visual accessibility preferences",access.get("visualAccessibilityStatus","U
     "Exercises selected tasks with enlarged text, narrow screens, increased text spacing, forced colours and reduced motion. Samples focus appearance and selected button sizes. Passing checks support but do not establish visual accessibility.")
 add("Visual accessibility fault detection",access.get("visualAccessibilityProbeStatus","Untested"),
     "Checks that deliberately introduced horizontal overflow, clipped text and undersized buttons are detected. These defects are not part of the normal interface.")
+try:
+    manual,review_message,issues=review_record(Path(os.getenv("ACCESSIBILITY_REVIEW","accessibility-review.json")),os.getenv("QUALITY_SUBJECT_SHA",os.getenv("GITHUB_SHA","")))
+    review_error=False
+except (ValueError,TypeError,KeyError,OSError) as exc:
+    manual,review_message,issues={}, "Manual evidence rejected: "+str(exc), []
+    review_error=True
+wcag_rows=matrix(access,manual,issues)
+wcag_totals=wcag_counts(wcag_rows)
+wcag_status="Fail" if wcag_totals.get("Fail") else "Partial" if review_error or wcag_totals.get("Partial") or wcag_totals.get("Untested") else "Pass"
+add("WCAG criterion evidence review",wcag_status,
+    "All 55 Level A and AA requirements are listed. Findings and unresolved issues cannot be overridden by a favourable manual result. Human evidence is a submitted assessment, not independent certification.")
 metrics=read(folder,"metrics.json")
 resources=read(folder,"relative-resources.json")
 add("Page speed and stability",(metrics or {}).get("status","Untested"),
@@ -138,14 +150,23 @@ if access:
         findings="; ".join(f"{f['description']} ({f['nodes']} affected elements)" for f in scan.get("findings",[]))
         scanrows.append(f"<tr><th scope='row'>{esc(label)}</th><td>{esc(note)}</td><td>{esc(findings or 'No automatically detected violations in this scan.')}</td></tr>")
     access_detail+="<table><thead><tr><th scope='col'>Scenario</th><th scope='col'>Rule outcomes</th><th scope='col'>Findings</th></tr></thead><tbody>"+"".join(scanrows)+"</tbody></table>"
-    access_detail+="<h3>WCAG criterion evidence (initial automated mapping)</h3><p>Counts are repeated rule outcomes, not a count of satisfied criteria. All criteria still require an applicability and evidence review.</p>"
-    cr=[]
-    for criterion,counts in sorted(access.get("criteria",{}).items(),key=lambda x:tuple(map(int,x[0].split(".")))):
-        status="Issues detected" if counts["violations"] else "Review needed" if counts["incomplete"] else "Automated evidence only" if counts["passes"] else "Not exercised"
-        cr.append(f"<tr><th scope='row'>{esc(criterion)}</th><td>{esc(status)}</td><td>{counts['passes']} passed; {counts['violations']} violations; {counts['incomplete']} need review</td></tr>")
-    access_detail+="<table><thead><tr><th scope='col'>WCAG criterion</th><th scope='col'>Evidence status</th><th scope='col'>Rule outcomes</th></tr></thead><tbody>"+"".join(cr)+"</tbody></table>"
+
 else:
     access_detail+="<p>No accessibility evidence was available for this run.</p>"
+access_detail+="<h3>Complete WCAG 2.2 A and AA evidence matrix</h3><p><a href='https://www.w3.org/TR/WCAG22/'>Official W3C standard</a>. The 55 rows cover every current A and AA criterion; removed criterion 4.1.1 is not included. A pass is a recorded scoped assessment, not a full-page conformance claim.</p><p>"+esc(review_message)+"</p><p>"+esc(" · ".join(f"{key}: {wcag_totals.get(key,0)}" for key in ("Pass","Partial","Fail","Untested","N/A")))+"</p>"
+wr=[]
+for item in wcag_rows:
+    evidence="; ".join(f"{t['id']}: {t['status']}" for t in item["tests"])
+    note=" ".join(v for v in (item["notes"],item["evidence"]) if v)
+    wr.append(f"<tr><th scope='row'>{esc(item['id']+' '+item['title'])} ({esc(item['level'])})</th><td>{esc(item['automated'])}</td><td>{esc(item['manual'])}</td><td>{esc(item['overall'])}</td><td>{esc(item['review'])}<br>{esc(note or evidence)}</td></tr>")
+access_detail+="<table><thead><tr><th scope='col'>Requirement</th><th scope='col'>Automated evidence</th><th scope='col'>Human review</th><th scope='col'>Overall evidence</th><th scope='col'>Review guidance and notes</th></tr></thead><tbody>"+"".join(wr)+"</tbody></table>"
+access_detail+="<h3>Accessibility issue register</h3>"
+if issues:
+    issue_rows=["<tr>"+"".join(f"<td>{esc(i[k])}</td>" for k in ("criterion","severity","description","action","owner","status","evidence"))+"</tr>" for i in issues]
+    access_detail+="<table><thead><tr>"+"".join(f"<th scope='col'>{k}</th>" for k in ("Criterion","Severity","Issue","Action","Owner","Status","Evidence"))+"</tr></thead><tbody>"+"".join(issue_rows)+"</tbody></table>"
+else:
+    access_detail+="<p>No manual issues submitted. This does not mean that no issues exist; see automated findings and outstanding assessments.</p>"
+(root/"wcag-evidence.json").write_text(json.dumps({"criteria":wcag_rows,"review":review_message,"issues":issues},indent=2),encoding="utf-8")
 interaction_labels={
     "keyboard-disclosure":"Keyboard navigation, opening and closing guidance, forward and reverse focus",
     "dialogue-focus":"Dialogue entry, Escape, confirmation and return of focus",
