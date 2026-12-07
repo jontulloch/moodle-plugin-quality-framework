@@ -60,6 +60,13 @@ for width in (320,390,768,1280):
     add(f"Visual consistency at {width}px",status if status in ("Pass","Fail") else "Untested",note,
         "UX reviewer: inspect and approve the reference screenshot, then rerun comparison." if status not in ("Pass","Fail") else "No additional action for this check; retain evidence.")
 
+access=read(folder,"accessibility-summary.json") or {}
+add("Automated accessibility inside the plugin",access.get("pluginStatus","Untested"),
+    "Checks selected accessibility rules in all feedback, action-only and strength-only views. Findings requiring human judgement remain outstanding.")
+add("Accessibility of the surrounding Moodle page",access.get("pageStatus","Untested"),
+    "Scans the complete page, including Moodle navigation and theme. Any findings need review to determine whether the plugin, theme or Moodle itself is responsible.")
+add("Accessibility fault detection",access.get("probeStatus","Untested"),
+    "Checks whether the testing tool detects deliberately introduced unnamed buttons, missing image descriptions and insufficient text contrast. These are test defects, not normal interface findings.")
 metrics=read(folder,"metrics.json")
 resources=read(folder,"relative-resources.json")
 add("Page speed and stability",(metrics or {}).get("status","Untested"),
@@ -112,6 +119,25 @@ if resources:
         ("Additional data after decompression",d.get("decodedBytes"),b.get("maxAdditionalDecodedBytes"),"bytes",False),
         ("Additional data transferred",d.get("transferBytes"),b.get("maxAdditionalTransferBytes"),"bytes",False),
     ])
+access_detail="<h2>Accessibility evidence</h2><p>Target: WCAG 2.2 Level AA. Automated checks cover only selected rules and tested states. No automated result establishes conformance.</p>"
+if access:
+    scanrows=[]
+    for scan in access.get("scans",[]):
+        label=f"{scan['state']} feedback / {scan['scope']}"
+        if scan["kind"]=="advisory":
+            label+=" (advisory best practice)"
+        note=f"{scan['passes']} rules passed; {scan['violations']} rules found issues; {scan['incomplete']} rules need review."
+        findings="; ".join(f"{f['description']} ({f['nodes']} affected elements)" for f in scan.get("findings",[]))
+        scanrows.append(f"<tr><th scope='row'>{esc(label)}</th><td>{esc(note)}</td><td>{esc(findings or 'No automatically detected violations in this scan.')}</td></tr>")
+    access_detail+="<table><thead><tr><th scope='col'>Scenario</th><th scope='col'>Rule outcomes</th><th scope='col'>Findings</th></tr></thead><tbody>"+"".join(scanrows)+"</tbody></table>"
+    access_detail+="<h3>WCAG criterion evidence (initial automated mapping)</h3><p>Counts are repeated rule outcomes, not a count of satisfied criteria. All criteria still require an applicability and evidence review.</p>"
+    cr=[]
+    for criterion,counts in sorted(access.get("criteria",{}).items(),key=lambda x:tuple(map(int,x[0].split(".")))):
+        status="Issues detected" if counts["violations"] else "Review needed" if counts["incomplete"] else "Automated evidence only" if counts["passes"] else "Not exercised"
+        cr.append(f"<tr><th scope='row'>{esc(criterion)}</th><td>{esc(status)}</td><td>{counts['passes']} passed; {counts['violations']} violations; {counts['incomplete']} need review</td></tr>")
+    access_detail+="<table><thead><tr><th scope='col'>WCAG criterion</th><th scope='col'>Evidence status</th><th scope='col'>Rule outcomes</th></tr></thead><tbody>"+"".join(cr)+"</tbody></table>"
+else:
+    access_detail+="<p>No accessibility evidence was available for this run.</p>"
 links=[]
 for folder in ("ux-pilot-evidence","moodle-ux-html-report"):
     p=find(folder,"quality-report.html")
@@ -119,4 +145,4 @@ for folder in ("ux-pilot-evidence","moodle-ux-html-report"):
         links.append(f"<li><a href='{esc(p.relative_to(root).as_posix())}'>{esc('Standalone interface test evidence' if folder=='ux-pilot-evidence' else 'Installed Moodle test evidence, screenshots and Lighthouse report')}</a></li>")
 sha=esc(os.getenv("GITHUB_SHA","local"))
 run=esc(os.getenv("GITHUB_RUN_ID","local"))
-(root/"index.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consolidated quality assessment</title><style>body{{font:1rem/1.6 system-ui,sans-serif;max-width:75rem;margin:auto;padding:1rem;color:#182638;background:#fff}}header{{background:#182638;color:white;padding:1.5rem;border-radius:.5rem}}table{{border-collapse:collapse;width:100%;table-layout:fixed}}th,td{{border:1px solid #aaa;padding:.6rem;text-align:left;overflow-wrap:anywhere;vertical-align:top}}th{{background:#f0f3f7}}thead th:nth-child(2){{width:12%}}thead th:first-child{{width:24%}}.pass{{color:#12632f}}.fail{{color:#a31621}}.partial{{color:#795000}}code{{overflow-wrap:anywhere}}a{{color:#124b95}}@media(max-width:600px){{th,td{{padding:.3rem;font-size:.85rem}}}}</style></head><body><header><h1>Consolidated quality assessment</h1><p>Synthetic Moodle framework pilot</p></header><main><p>Commit <code>{sha}</code> · Run {run}</p><h2>{esc(decision)}</h2><p>{esc(counts)}</p><p>This report supports a decision about whether the software is ready for further approval. It describes a synthetic test plugin, not an approval of a production plugin.</p><p><strong>Pass:</strong> the stated test met its criteria. <strong>Partial:</strong> evidence is incomplete or inconsistent. <strong>Fail:</strong> a criterion was not met. <strong>Untested:</strong> evidence is unavailable or review is outstanding.</p><p>Counts represent report rows, not independent tests or a compliance percentage.</p><h2>Assessment findings and next actions</h2>{table}<h2>Measured results</h2>{detail or "<p>No measurements available.</p>"}<p>Limits are provisional pilot thresholds, not universal standards. Laboratory results vary between runs.</p><h2>Approval record</h2><p>For the reviewing authority to complete in its own approval record. This report does not save or submit an approval decision.</p><p>Decision (approve / approve with conditions / return for further work / reject): ____________________</p><p>Reviewer and role: ____________________ &nbsp; Date: ____________________</p><p>Conditions, outstanding actions and owners: __________________________________________</p><h2>Technical evidence for developers</h2><ul>{''.join(links)}</ul></main></body></html>""",encoding="utf-8")
+(root/"index.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Consolidated quality assessment</title><style>body{{font:1rem/1.6 system-ui,sans-serif;max-width:75rem;margin:auto;padding:1rem;color:#182638;background:#fff}}header{{background:#182638;color:white;padding:1.5rem;border-radius:.5rem}}table{{border-collapse:collapse;width:100%;table-layout:fixed}}th,td{{border:1px solid #aaa;padding:.6rem;text-align:left;overflow-wrap:anywhere;vertical-align:top}}th{{background:#f0f3f7}}thead th:nth-child(2){{width:12%}}thead th:first-child{{width:24%}}.pass{{color:#12632f}}.fail{{color:#a31621}}.partial{{color:#795000}}code{{overflow-wrap:anywhere}}a{{color:#124b95}}@media(max-width:600px){{th,td{{padding:.3rem;font-size:.85rem}}}}</style></head><body><header><h1>Consolidated quality assessment</h1><p>Synthetic Moodle framework pilot</p></header><main><p>Commit <code>{sha}</code> · Run {run}</p><h2>{esc(decision)}</h2><p>{esc(counts)}</p><p>This report supports a decision about whether the software is ready for further approval. It describes a synthetic test plugin, not an approval of a production plugin.</p><p><strong>Pass:</strong> the stated test met its criteria. <strong>Partial:</strong> evidence is incomplete or inconsistent. <strong>Fail:</strong> a criterion was not met. <strong>Untested:</strong> evidence is unavailable or review is outstanding.</p><p>Counts represent report rows, not independent tests or a compliance percentage.</p><h2>Assessment findings and next actions</h2>{table}{access_detail}<h2>Measured results</h2>{detail or "<p>No measurements available.</p>"}<p>Limits are provisional pilot thresholds, not universal standards. Laboratory results vary between runs.</p><h2>Approval record</h2><p>For the reviewing authority to complete in its own approval record. This report does not save or submit an approval decision.</p><p>Decision (approve / approve with conditions / return for further work / reject): ____________________</p><p>Reviewer and role: ____________________ &nbsp; Date: ____________________</p><p>Conditions, outstanding actions and owners: __________________________________________</p><h2>Technical evidence for developers</h2><ul>{''.join(links)}</ul></main></body></html>""",encoding="utf-8")

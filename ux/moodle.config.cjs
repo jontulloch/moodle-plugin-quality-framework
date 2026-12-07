@@ -4,7 +4,7 @@ module.exports = defineConfig({
     workers: 1,
     projects: [
         { name: 'authenticate', testMatch: /auth\.setup\.cjs/, use: { trace: 'off', screenshot: 'off' } },
-        { name: 'moodle', testMatch: /(feedback|visual-performance)\.spec\.cjs/, dependencies: ['authenticate'], use: { storageState: '.auth/student.json' } },
+        { name: 'moodle', testMatch: /(feedback|visual-performance|accessibility)\.spec\.cjs/, dependencies: ['authenticate'], use: { storageState: '.auth/student.json' } },
     ],
     retries: 0,
     timeout: 90000,
