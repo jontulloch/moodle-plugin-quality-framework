@@ -17,12 +17,14 @@ jobs:
     uses: ./.github/workflows/ux-pilot.yml
   installed:
     uses: ./.github/workflows/moodle-ux-pilot.yml
+  security:
+    uses: ./.github/workflows/security-pilot.yml
   report:
     permissions:
       contents: read
       actions: read
     if: always()
-    needs: [technical, standalone, installed]
+    needs: [technical, standalone, installed, security]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -34,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p consolidated
-          for artifact in ux-pilot-evidence moodle-ux-html-report behat-evidence-8.3-mariadb behat-evidence-8.3-pgsql behat-evidence-8.4-mariadb behat-evidence-8.4-pgsql; do
+          for artifact in security-pilot-evidence ux-pilot-evidence moodle-ux-html-report behat-evidence-8.3-mariadb behat-evidence-8.3-pgsql behat-evidence-8.4-mariadb behat-evidence-8.4-pgsql; do
             mkdir -p "consolidated/$artifact"
             gh run download "$GITHUB_RUN_ID" --name "$artifact" --dir "consolidated/$artifact" || echo "Evidence unavailable: $artifact"
           done
@@ -44,6 +46,7 @@ jobs:
         if: always()
         env:
           QUALITY_SUBJECT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SECURITY: ${{ needs.security.result }}
           TECHNICAL: ${{ needs.technical.result }}
           STANDALONE: ${{ needs.standalone.result }}
           INSTALLED: ${{ needs.installed.result }}

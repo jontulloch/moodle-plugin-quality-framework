@@ -52,6 +52,10 @@ for folder,name,label in [
         status="Fail" if stats.get("unexpected",0) else "Partial" if stats.get("flaky",0) or stats.get("skipped",0) else "Pass" if stats.get("expected",0)>0 else "Untested"
     add(label,status, f"{stats.get('expected',0)} tests met their expected outcomes; {stats.get('unexpected',0)} unexpected outcomes, {stats.get('flaky',0)} inconsistent results and {stats.get('skipped',0)} skipped." if stats else "No browser test results were available. Expected outcomes include deliberate fault-detection tests.")
 
+sast=read("security-pilot-evidence","sast.json") or {}
+sast_status=sast.get("status","Untested") if outcome("SECURITY")=="Pass" else outcome("SECURITY")
+add("Static source security pilot",sast_status,
+    f"{sast.get('ruleCount',0)} local rules; {sast.get('normal',{}).get('scannedFiles',0)} PHP/JS files scanned; {len(sast.get('normal',{}).get('findings',[]))} normal findings. Clean and defective controls are separate. This does not establish security compliance.")
 folder="moodle-ux-html-report"
 for width in (320,390,768,1280):
     item=read(folder,f"feedback-{width}.json") or {}

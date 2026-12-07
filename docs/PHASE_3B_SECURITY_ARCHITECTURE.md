@@ -37,3 +37,6 @@ Phase 2 already runs PHP syntax, coding standards, PHPUnit, privacy-provider tes
 
 ## First implementation
 3B.1: select and pin scanner version, start with a small reviewed rule set and explicit clean/defective fixture pairs, verify exact detection and absence of false positives in controls, report coverage and findings. Keep scanner configuration under version control. Expand after pilot evidence. No production plugin changes.
+
+## 3B.1 initial increment
+See [static source security pilot](PHASE_3B_1.md). First five narrow rules, isolated controls and sanitized evidence implemented; runtime verification pending.

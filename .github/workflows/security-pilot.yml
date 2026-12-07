@@ -1,0 +1,33 @@
+name: Local source security pilot
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  sast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SEMGREP_SEND_METRICS: 'off'
+      SEMGREP_ENABLE_VERSION_CHECK: '0'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install pinned scanner in isolated environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sast-venv"
+          "$RUNNER_TEMP/sast-venv/bin/python" -m pip install --disable-pip-version-check -r security/requirements.txt
+          echo "$RUNNER_TEMP/sast-venv/bin" >> "$GITHUB_PATH"
+      - name: Verify evidence validation
+        run: python3 -m unittest discover -s security -p 'test_*.py'
+      - name: Scan local synthetic fixtures
+        run: python3 security/sast_pilot.py security-results/sast.json
+      - name: Upload sanitized security evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: security-pilot-evidence
+          path: security-results/
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,69 @@
+{
+  "rules": [
+    {
+      "id": "php-dynamic-eval",
+      "languages": [
+        "php"
+      ],
+      "pattern": "eval($EXPR)",
+      "message": "Avoid evaluating dynamically supplied PHP code.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-95",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-shell-execution",
+      "languages": [
+        "php"
+      ],
+      "pattern": "shell_exec($CMD)",
+      "message": "Shell execution requires explicit security review; prefer a non-shell API.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-78",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-unsafe-deserialisation",
+      "languages": [
+        "php"
+      ],
+      "pattern": "unserialize($DATA)",
+      "message": "Review deserialisation of data; prefer a structured format such as JSON.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-502",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "javascript-dynamic-eval",
+      "languages": [
+        "javascript"
+      ],
+      "pattern": "eval($EXPR)",
+      "message": "Avoid dynamic JavaScript evaluation.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-95",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "javascript-html-assignment",
+      "languages": [
+        "javascript"
+      ],
+      "pattern": "$NODE.innerHTML = $VALUE",
+      "message": "Review HTML assignment for safe rendering and trust boundaries.",
+      "severity": "WARNING",
+      "metadata": {
+        "cwe": "CWE-79",
+        "confidence": "MEDIUM"
+      }
+    }
+  ]
+}
