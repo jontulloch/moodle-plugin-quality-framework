@@ -41,3 +41,7 @@ The 55 A/AA criterion inventory references https://www.w3.org/TR/WCAG22/ and exc
 
 ## Phase 3A.5: accessibility regression gates
 Required evidence policy validates nine scans, nine interaction and ten visual records, three axe probes, two semantic candidates and required technical matrix (including native Behat). Missing, duplicated or failed required records block the gate. New scoped WCAG violations and approved semantic reference mismatches block; whole-page findings and incomplete rules require triage unless strict page policy is enabled. Manual completion and approved baselines are configurable; pilot defaults deliberately leave these outstanding and release readiness remains Review required. Strict mode is not a release workflow yet. Moodle-native Behat fixture uses the core accessibility step for a scoped student page; the technical matrix requires the suite, runs Chrome with servers and no retries. Two semantic tests record candidates and detect a changed accessible name; no baseline auto-approval. Nine policy unit tests exercise failures. Actual native Behat execution and CI verification pending. No production plugins modified. Phase 6 integrated reviewer interface deferred until entire process established.
+
+
+## Phase 3A.6: accessibility framework audit
+See [audit findings](ACCESSIBILITY_FRAMEWORK_AUDIT.md). Source review and initial hardening implemented; CI verification and listed residual actions remain pending. This is not an external audit.

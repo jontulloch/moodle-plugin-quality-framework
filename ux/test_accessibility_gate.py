@@ -6,11 +6,12 @@ from accessibility_gate import evaluate,POLICY
 class GateTests(unittest.TestCase):
     def setUp(self):
         self.policy=json.loads(POLICY.read_text())
-        self.access={"scans":[{"state":s,"scope":scope,"kind":kind,"violations":0,"incomplete":0} for s in self.policy["requiredStates"] for scope,kind in (("plugin","wcag"),("page","wcag"),("page","advisory"))],
+        self.access={"scans":[{"state":s,"scope":scope,"kind":kind,"violations":0,"incomplete":0,"passes":1,"inapplicable":0} for s in self.policy["requiredStates"] for scope,kind in (("plugin","wcag"),("page","wcag"),("page","advisory"))],
           "interactions":[{"id":i,"status":"Pass","probe":i.startswith("probe-")} for i in self.policy["requiredInteractionIds"]],
           "visualAccessibility":[{"id":i,"status":"Pass","probe":i.startswith("probe-")} for i in self.policy["requiredVisualIds"]],
           "probes":[{"name":n,"detected":True} for n in self.policy["requiredAxeProbes"]]}
         self.baselines={n:{"candidate":True,"status":"Untested"} for n in ("initial","dialogue")}
+        self.baselines["probeDetected"]=True
     def result(self,behat="success",manual=None):
         return evaluate(self.access,self.policy,self.baselines,behat,manual)
     def test_pilot_requires_review(self):
@@ -48,5 +49,24 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.result(manual=[])["status"],"Fail")
         self.policy["requireManualCompletion"]=False
         self.assertEqual(self.result(manual=[{"id":"1.1.1","overall":"Fail","openIssue":True}])["status"],"Fail")
+    def test_empty_scan(self):
+        self.access["scans"][0]["passes"]=0
+        self.assertEqual(self.result()["status"],"Fail")
+    def test_invalid_scan_count(self):
+        self.access["scans"][0]["passes"]=-1
+        self.assertEqual(self.result()["status"],"Fail")
+    def test_unexpected_result(self):
+        self.access["interactions"].append({"id":"unexpected","status":"Fail","probe":False})
+        self.assertEqual(self.result()["status"],"Fail")
+    def test_semantic_probe_missing(self):
+        self.baselines.pop("probeDetected")
+        self.assertEqual(self.result()["status"],"Fail")
+    def test_installed_failure(self):
+        self.assertEqual(evaluate(self.access,self.policy,self.baselines,"success",installed="failure")["status"],"Fail")
+    def test_invalid_manual_record(self):
+        self.assertEqual(evaluate(self.access,self.policy,self.baselines,"success",review_error=True)["status"],"Fail")
+    def test_invalid_baseline_status(self):
+        self.baselines["initial"]["status"]="Unknown"
+        self.assertEqual(self.result()["status"],"Fail")
 if __name__=="__main__":
     unittest.main()

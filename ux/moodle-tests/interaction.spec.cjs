@@ -5,7 +5,7 @@ const path=require('node:path');
 const {tabTo,focusExposed,nextFocus}=require('../helpers/accessible-interactions.cjs');
 const url='/local/qualitytest/interaction.php';
 const root=path.resolve(__dirname,'../results/interactions');
-const tags=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'];
+const tags=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa'];
 async function scenario(page,info,id,criteria,body,probe=false){
     let status='Fail';
     try{
@@ -118,6 +118,8 @@ test('controlled keyboard trap is detected',async({page},info)=>{
     await scenario(page,info,'probe-keyboard-trap',['2.1.2'],async()=>{
         const open=page.locator('#quality-open'),note=page.locator('#quality-note');
         await tabTo(page,open);
+        await nextFocus(page,note);
+        await nextFocus(page,open,'Shift+Tab');
         await open.evaluate(el=>el.addEventListener('keydown',e=>{if(e.key==='Tab')e.preventDefault();}));
         await page.keyboard.press('Tab');
         await expect(open).toBeFocused();

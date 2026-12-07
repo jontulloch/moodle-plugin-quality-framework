@@ -34,5 +34,11 @@ class EvidenceTests(unittest.TestCase):
     def test_open_issue_blocks(self):
         rows=matrix({},{"1.1.1":{"status":"Pass"}},[{"criterion":"1.1.1","status":"Open"}])
         self.assertEqual(rows[0]["overall"],"Fail")
+    def test_page_findings_require_attribution(self):
+        rows=matrix({"pageCriteria":{"1.1.1":{"violations":1}}},{"1.1.1":{"status":"Pass"}},[])
+        self.assertEqual(rows[0]["overall"],"Partial")
+    def test_page_pass_not_plugin_evidence(self):
+        rows=matrix({"pageCriteria":{"1.1.1":{"passes":1}}},{},[])
+        self.assertEqual(rows[0]["overall"],"Untested")
 if __name__=="__main__":
     unittest.main()

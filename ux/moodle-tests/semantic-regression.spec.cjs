@@ -37,4 +37,8 @@ test('semantic regression comparator detects a real changed accessible name',asy
     const after=await region.ariaSnapshot();
     expect(after).toContain('Changed name');
     expect(compare(after,before)).toBe(false);
+    const resultPath=path.join(root,'semantic-baselines.json');
+    const evidence=JSON.parse(fs.readFileSync(resultPath,'utf8'));
+    evidence.probeDetected=true;
+    fs.writeFileSync(resultPath,JSON.stringify(evidence,null,2));
 });

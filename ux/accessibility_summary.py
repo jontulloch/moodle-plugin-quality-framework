@@ -8,6 +8,7 @@ source=root/"accessibility"
 scans=[]
 probes=[]
 criteria={}
+page_criteria={}
 for path in sorted(source.glob("*.json")):
     item=json.loads(path.read_text())
     if item["kind"]=="probe":
@@ -16,7 +17,9 @@ for path in sorted(source.glob("*.json")):
     result=item["result"]
     summary={k:item[k] for k in ("kind","state","scope")}
     for outcome in ("passes","violations","incomplete","inapplicable"):
-        rules=result.get(outcome,[])
+        rules=result[outcome]
+        if not isinstance(rules,list):
+            raise ValueError("Invalid axe rule collection: "+outcome)
         summary[outcome]=len(rules)
         if item["kind"]!="wcag":
             continue
@@ -26,7 +29,7 @@ for path in sorted(source.glob("*.json")):
                 if not match:
                     continue
                 criterion=".".join(match.groups())
-                bucket=criteria.setdefault(criterion,{"passes":0,"violations":0,"incomplete":0,"inapplicable":0})
+                bucket=(criteria if item["scope"]=="plugin" else page_criteria).setdefault(criterion,{"passes":0,"violations":0,"incomplete":0,"inapplicable":0})
                 bucket[outcome]+=1
     summary["findings"]=[{"rule":r["id"],"description":r["help"],"impact":r.get("impact"),"nodes":len(r["nodes"])} for r in result.get("violations",[])]
     scans.append(summary)
@@ -41,7 +44,7 @@ def status(items,scope):
         return "Untested"
     return "Partial" if any(s["incomplete"] for s in items) else "Pass"
 out={"pluginStatus":status(plugin,"plugin"),"pageStatus":status(page,"page"),
-     "complete":expected==observed,"scans":scans,"probes":probes,"criteria":criteria,
+     "complete":expected==observed,"scans":scans,"probes":probes,"criteria":criteria,"pageCriteria":page_criteria,
      "probeStatus":"Fail" if any(not p["detected"] for p in probes) else "Pass" if len(probes)==3 else "Untested",
      "limitation":"Counts are rule outcomes across scans, not unique defects or WCAG conformance. Page-wide findings require attribution. Deliberate defects are excluded from normal findings."}
 interaction_ids={"keyboard-disclosure","dialogue-focus","form-status","semantics","focus-exposed-320","focus-exposed-1280"}

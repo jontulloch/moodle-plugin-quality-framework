@@ -1,0 +1,23 @@
+# Phase 3A.6 accessibility framework audit
+Reviewed revision: 1d81a7f36fbdf06c7c76b410612cd4741b5a760e. Scope: pilot accessibility scans, interaction/visual tests, evidence aggregation, gate, report integration, authentication and CI configuration. This is a source review by the development assistant, not an independent external audit. Prior CI run 47820191682 passed. Remediation below is implemented but awaits fresh CI. No production plugin or institutional data was used.
+
+| ID | Severity | Finding | Remediation / verification |
+| --- | --- | --- | --- |
+| A01 | High | A scan with all empty rule arrays could satisfy completeness; missing arrays defaulted to empty. | Require actual arrays and nonnegative integer counts with nonzero total. Unit tests for zero/negative counts. |
+| A02 | High | Accessibility gate could pass despite installed workflow failure; semantic comparator success not explicitly required in evidence. | Require installed workflow success and semantic probe record. Unit tests for missing probe and failed workflow. |
+| A03 | High | Invalid or stale submitted human review could be treated like absent evidence. | Reject supplied invalid/stale record in gate, retain explicit report message. Unit test for invalid-review gate. |
+| A04 | Medium | Full-page axe outcomes were pooled with plugin outcomes, misattributing theme/core findings or positive evidence. | Separate criterion counts; full-page violations/incomplete rules require attribution and review, no positive plugin credit. Two unit tests. |
+| A05 | Medium | Axe negative probes could detect a pre-existing violation instead of the injected defect. | Assert relevant rule absent before mutation; keyboard trap probe checks normal navigation first. |
+| A06 | Medium | Unexpected interaction/probe records could be ignored; unknown semantic status treated as pending. | Require exact identities and known semantic statuses. Unit tests. |
+| A07 | Medium | WCAG 2.2 A tag absent in two Playwright suites; forced-colour task completion mapped to contrast criteria without contrast measurement. | Add wcag22a tag, remove direct contrast mapping for forced-colour journey. |
+| A08 | Medium | Semantic references are unapproved; strict gate is not connected to release packaging. | Remains open: human review and Phase 4 integration. |
+| A09 | Medium | Scoped layout checks do not detect all offscreen, overlapping or clipped content; focus hit testing may miss pointer-events:none overlays or transparent covers; size checks ignore target exceptions. | Remains open: human review and additional browser-specific probes. Existing limits documented; no claim of conformance. |
+| A10 | Medium | Behat status inferred from required technical matrix, not per-scenario structured evidence. | Remains open: explicit native evidence export and negative test for disabled axe. |
+| A11 | Medium | Moving Moodle branch, uncommitted npm lock, browser environment variation and exact snapshot comparisons limit reproducibility. | Remains open: pinned dependency/environment and approved baselines in wider Phase 3. |
+| A12 | Medium | Public artifacts contain synthetic traces/screenshots; removing .auth does not guarantee traces contain no session tokens. | Remains open: inspect artifact contents before real data use; synthetic loopback environment only, no production credentials. |
+| A13 | Medium | Manual review identity, scope and truth are not independently authenticated; commit binding alone does not establish environment equivalence. | Remains open: institutional workflow and Phase 6 interface; keep sensitive review records outside public CI. |
+| A14 | Advisory | Inventory contains 55 unique A/AA criteria; guidance is abbreviated, not normative text. | Prior unit counts verified; normative W3C comparison and full criterion interpretation review still required. |
+| A15 | Medium | Pilot hardcodes fixture IDs and page routes; not yet a portable plugin-specific suite. | Remains open: reusable UX workflow and configurable scenarios before portfolio adoption. |
+
+## Verification
+Run the consolidated workflow and review actual 24 evidence/policy unit tests (15 prior plus 9), 40 installed browser tests, required Behat matrix and gate output. Review the report and candidates separately. Test counts are expected until CI confirms. Audit does not establish WCAG conformance, security, or release approval. No baseline auto-approval. Further improvements: independently validate inventory against W3C, inspect actual artifacts, validate same-run provenance at artifact level, use versioned approved evidence, assess screen readers and real browser zoom, test representative plugin journeys, strengthen false-positive/negative controls. 

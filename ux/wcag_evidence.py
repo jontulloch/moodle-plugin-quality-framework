@@ -48,7 +48,8 @@ def matrix(access,records,issues):
         counts=access.get("criteria",{}).get(key,{})
         tests=[t for group in ("interactions","visualAccessibility") for t in access.get(group,[]) if not t.get("probe") and key in t.get("criteria",[])]
         auto_fail=bool(counts.get("violations") or any(t.get("status")=="Fail" for t in tests))
-        auto_review=bool(counts.get("incomplete"))
+        page=access.get("pageCriteria",{}).get(key,{})
+        auto_review=bool(counts.get("incomplete") or page.get("incomplete") or page.get("violations"))
         auto_pass=bool(counts.get("passes") or any(t.get("status")=="Pass" for t in tests))
         auto="Issues detected" if auto_fail else "Review needed" if auto_review else "Evidence available" if auto_pass else "Not exercised"
         manual=records.get(key,{"status":"Untested"})
@@ -56,7 +57,7 @@ def matrix(access,records,issues):
         open_issue=any(i["criterion"]==key and i["status"]=="Open" for i in issues)
         overall="Fail" if auto_fail or m=="Fail" or open_issue else "Partial" if auto_review or m=="Partial" or (auto_pass and m=="Untested") or (m=="N/A" and auto_pass) else m if m in ("Pass","N/A") else "Untested"
         rows.append({**criterion,"automated":auto,"manual":m,"overall":overall,
-                     "counts":counts,"tests":[{"id":t["id"],"status":t["status"]} for t in tests],
+                     "counts":counts,"pageCounts":page,"tests":[{"id":t["id"],"status":t["status"]} for t in tests],
                      "openIssue":open_issue,"notes":manual.get("notes",""),"evidence":manual.get("evidence","")})
     return rows
 

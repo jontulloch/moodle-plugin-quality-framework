@@ -77,7 +77,7 @@ test('WCAG text spacing overrides',async({page},info)=>{
 });
 test('forced colours interaction',async({page},info)=>{
     await page.emulateMedia({forcedColors:'active'});
-    await scenario(page,info,'forced-colours',['1.4.3','1.4.11'],async(region,details)=>{
+    await scenario(page,info,'forced-colours',[],async(region,details)=>{
         details.active=await page.evaluate(()=>matchMedia('(forced-colors: active)').matches);
         expect(details.active).toBe(true);
         await usable(page,region,details);

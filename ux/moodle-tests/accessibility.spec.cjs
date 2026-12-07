@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 const AxeBuilder=require('@axe-core/playwright').default;
 const fs=require('node:fs');
 const path=require('node:path');
-const tags=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'];
+const tags=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa'];
 const root=path.resolve(__dirname,'../results/accessibility');
 const fixture='/local/qualitytest/index.php';
 async function scan(page,scope,bestPractice=false){
@@ -38,6 +38,8 @@ for(const probe of [
 ]){
     test('accessibility fault detection: '+probe.name,async({page},info)=>{
         await page.goto(fixture);
+        const before=await scan(page,'plugin');
+        expect(before.violations.some(v=>v.id===probe.rule)).toBe(false);
         await page.locator('#quality-fixture').evaluate(probe.change);
         const result=await scan(page,'plugin');
         const detected=result.violations.some(v=>v.id===probe.rule);

@@ -79,7 +79,7 @@ add("Visual accessibility fault detection",access.get("visualAccessibilityProbeS
     "Checks that deliberately introduced horizontal overflow, clipped text and undersized buttons are detected. These defects are not part of the normal interface.")
 try:
     manual,review_message,issues=review_record(Path(os.getenv("ACCESSIBILITY_REVIEW","accessibility-review.json")),os.getenv("QUALITY_SUBJECT_SHA",os.getenv("GITHUB_SHA","")))
-    review_error=False
+    review_error=review_message.startswith("Manual record belongs")
 except (ValueError,TypeError,KeyError,OSError) as exc:
     manual,review_message,issues={}, "Manual evidence rejected: "+str(exc), []
     review_error=True
@@ -88,7 +88,7 @@ wcag_totals=wcag_counts(wcag_rows)
 wcag_status="Fail" if wcag_totals.get("Fail") else "Partial" if review_error or wcag_totals.get("Partial") or wcag_totals.get("Untested") else "Pass"
 add("WCAG criterion evidence review",wcag_status,
     "All 55 Level A and AA requirements are listed. Findings and unresolved issues cannot be overridden by a favourable manual result. Human evidence is a submitted assessment, not independent certification.")
-gate=evaluate_accessibility(access,json.loads(POLICY.read_text()),read(folder,"semantic-baselines.json") or {},os.getenv("TECHNICAL",""),wcag_rows)
+gate=evaluate_accessibility(access,json.loads(POLICY.read_text()),read(folder,"semantic-baselines.json") or {},os.getenv("TECHNICAL",""),wcag_rows,installed=os.getenv("INSTALLED",""),review_error=review_error)
 add("Accessibility regression and evidence gates",gate["status"],gate["releaseReadiness"]+". "+"; ".join(gate["blockers"]+gate["reviews"]))
 metrics=read(folder,"metrics.json")
 resources=read(folder,"relative-resources.json")
@@ -169,7 +169,7 @@ if issues:
     access_detail+="<table><thead><tr>"+"".join(f"<th scope='col'>{k}</th>" for k in ("Criterion","Severity","Issue","Action","Owner","Status","Evidence"))+"</tr></thead><tbody>"+"".join(issue_rows)+"</tbody></table>"
 else:
     access_detail+="<p>No manual issues submitted. This does not mean that no issues exist; see automated findings and outstanding assessments.</p>"
-(root/"wcag-evidence.json").write_text(json.dumps({"criteria":wcag_rows,"review":review_message,"issues":issues},indent=2),encoding="utf-8")
+(root/"wcag-evidence.json").write_text(json.dumps({"criteria":wcag_rows,"review":review_message,"reviewError":review_error,"issues":issues},indent=2),encoding="utf-8")
 interaction_labels={
     "keyboard-disclosure":"Keyboard navigation, opening and closing guidance, forward and reverse focus",
     "dialogue-focus":"Dialogue entry, Escape, confirmation and return of focus",
