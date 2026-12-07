@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    @template local_qualitytest/interaction
+
+    Synthetic accessible interaction fixture.
+
+    Example context (json):
+    {
+        "formurl": "/local/qualitytest/interaction.php"
+    }
+}}
+<section id="quality-interaction" aria-labelledby="quality-interaction-heading">
+    <h2 id="quality-interaction-heading">{{#str}} interactiontitle, local_qualitytest {{/str}}</h2>
+    <a id="quality-start" href="{{formurl}}">{{#str}} startlink, local_qualitytest {{/str}}</a>
+    <details id="quality-details">
+        <summary>{{#str}} showguidance, local_qualitytest {{/str}}</summary>
+        <p>{{#str}} guidance, local_qualitytest {{/str}}</p>
+        <a href="{{formurl}}">{{#str}} guidancelink, local_qualitytest {{/str}}</a>
+    </details>
+    <button type="button" id="quality-open" class="btn btn-secondary">{{#str}} opendialog, local_qualitytest {{/str}}</button>
+    <dialog id="quality-dialog" aria-labelledby="quality-dialog-title">
+        <h2 id="quality-dialog-title">{{#str}} dialogtitle, local_qualitytest {{/str}}</h2>
+        <p>{{#str}} guidance, local_qualitytest {{/str}}</p>
+        <button type="button" id="quality-close" class="btn btn-secondary" autofocus>{{#str}} closedialog, local_qualitytest {{/str}}</button>
+        <button type="button" id="quality-confirm" class="btn btn-primary">{{#str}} confirmdialog, local_qualitytest {{/str}}</button>
+    </dialog>
+    <form id="quality-form" novalidate>
+        <label for="quality-note">{{#str}} notelabel, local_qualitytest {{/str}}</label>
+        <input id="quality-note" class="form-control" required aria-describedby="quality-error">
+        <p id="quality-error" hidden>{{#str}} noteerror, local_qualitytest {{/str}}</p>
+        <button type="submit" class="btn btn-primary">{{#str}} savenote, local_qualitytest {{/str}}</button>
+    </form>
+    <p id="quality-status" role="status" aria-live="polite"></p>
+    <span id="quality-saved-message" hidden>{{#str}} notesaved, local_qualitytest {{/str}}</span>
+    <span id="quality-confirmed-message" hidden>{{#str}} dialogconfirmed, local_qualitytest {{/str}}</span>
+    <a id="quality-end" href="{{formurl}}">{{#str}} endlink, local_qualitytest {{/str}}</a>
+</section>
+{{#js}}
+    const root = document.getElementById('quality-interaction');
+    const dialog = root.querySelector('#quality-dialog');
+    const opener = root.querySelector('#quality-open');
+    const status = root.querySelector('#quality-status');
+    const note = root.querySelector('#quality-note');
+    const error = root.querySelector('#quality-error');
+    opener.addEventListener('click', () => dialog.showModal());
+    root.querySelector('#quality-close').addEventListener('click', () => dialog.close());
+    root.querySelector('#quality-confirm').addEventListener('click', () => {
+        dialog.close();
+        status.textContent = root.querySelector('#quality-confirmed-message').textContent;
+    });
+    dialog.addEventListener('close', () => opener.focus());
+    root.querySelector('#quality-form').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!note.value.trim()) {
+            note.setAttribute('aria-invalid', 'true');
+            error.hidden = false;
+            note.focus();
+            return;
+        }
+        note.removeAttribute('aria-invalid');
+        error.hidden = true;
+        status.textContent = root.querySelector('#quality-saved-message').textContent;
+    });
+{{/js}}

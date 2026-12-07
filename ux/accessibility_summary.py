@@ -44,5 +44,15 @@ out={"pluginStatus":status(plugin,"plugin"),"pageStatus":status(page,"page"),
      "complete":expected==observed,"scans":scans,"probes":probes,"criteria":criteria,
      "probeStatus":"Fail" if any(not p["detected"] for p in probes) else "Pass" if len(probes)==3 else "Untested",
      "limitation":"Counts are rule outcomes across scans, not unique defects or WCAG conformance. Page-wide findings require attribution. Deliberate defects are excluded from normal findings."}
+interaction_ids={"keyboard-disclosure","dialogue-focus","form-status","semantics","focus-exposed-320","focus-exposed-1280"}
+probe_ids={"probe-keyboard-trap","probe-obscured-focus","probe-missing-status"}
+interactions=[json.loads(p.read_text()) for p in sorted((root/"interactions").glob("*.json"))]
+def interaction_status(ids):
+    records=[r for r in interactions if r["id"] in ids]
+    if any(r["status"]=="Fail" for r in records):
+        return "Fail"
+    return "Pass" if {r["id"] for r in records if r["status"]=="Pass"}==ids else "Untested"
+out.update(interactions=interactions,interactionStatus=interaction_status(interaction_ids),
+           interactionProbeStatus=interaction_status(probe_ids))
 root.mkdir(exist_ok=True)
 (root/"accessibility-summary.json").write_text(json.dumps(out,indent=2),encoding="utf-8")

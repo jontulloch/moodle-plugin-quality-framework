@@ -67,6 +67,10 @@ add("Accessibility of the surrounding Moodle page",access.get("pageStatus","Unte
     "Scans the complete page, including Moodle navigation and theme. Any findings need review to determine whether the plugin, theme or Moodle itself is responsible.")
 add("Accessibility fault detection",access.get("probeStatus","Untested"),
     "Checks whether the testing tool detects deliberately introduced unnamed buttons, missing image descriptions and insufficient text contrast. These are test defects, not normal interface findings.")
+add("Keyboard and accessible interactions",access.get("interactionStatus","Untested"),
+    "Tests whether a synthetic user can navigate controls, open and close guidance, correct an invalid form, receive a status message and leave the tested controls without a mouse. It also checks selected accessible names and whether focused controls are exposed at two screen widths.")
+add("Interaction fault detection",access.get("interactionProbeStatus","Untested"),
+    "Verifies that the tests identify a deliberately trapped keyboard focus, covered control and missing status semantics. These are intentional test defects, not normal findings.")
 metrics=read(folder,"metrics.json")
 resources=read(folder,"relative-resources.json")
 add("Page speed and stability",(metrics or {}).get("status","Untested"),
@@ -138,6 +142,23 @@ if access:
     access_detail+="<table><thead><tr><th scope='col'>WCAG criterion</th><th scope='col'>Evidence status</th><th scope='col'>Rule outcomes</th></tr></thead><tbody>"+"".join(cr)+"</tbody></table>"
 else:
     access_detail+="<p>No accessibility evidence was available for this run.</p>"
+interaction_labels={
+    "keyboard-disclosure":"Keyboard navigation, opening and closing guidance, forward and reverse focus",
+    "dialogue-focus":"Dialogue entry, Escape, confirmation and return of focus",
+    "form-status":"Keyboard form entry, error identification and accessible confirmation",
+    "semantics":"Accessible control names, roles and open dialogue inspection",
+    "focus-exposed-320":"Focused control exposed on small mobile",
+    "focus-exposed-1280":"Focused control exposed on desktop",
+    "probe-keyboard-trap":"Deliberate keyboard trap detected",
+    "probe-obscured-focus":"Deliberately covered focused control detected",
+    "probe-missing-status":"Deliberately removed status semantics detected",
+}
+access_detail+="<h3>Accessible interaction evidence</h3><p>Scripted tests exercise specific tasks, not every possible keyboard journey. Accessible status semantics do not prove a screen reader announces the message. Focus exposure samples points within a control; visible focus indicator quality still needs review. Accessibility tree captures are evidence, not approved regression baselines.</p>"
+ir=[]
+for item in access.get("interactions",[]):
+    label=interaction_labels.get(item["id"],item["id"])
+    ir.append(f"<tr><th scope='row'>{esc(label)}</th><td>{esc(item['status'])}</td><td>{esc(', '.join(item['criteria']))}</td></tr>")
+access_detail+="<table><thead><tr><th scope='col'>Tested interaction</th><th scope='col'>Outcome</th><th scope='col'>Relevant WCAG criteria</th></tr></thead><tbody>"+"".join(ir)+"</tbody></table>" if ir else "<p>No interaction evidence available.</p>"
 links=[]
 for folder in ("ux-pilot-evidence","moodle-ux-html-report"):
     p=find(folder,"quality-report.html")
