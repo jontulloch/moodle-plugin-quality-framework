@@ -194,6 +194,145 @@
         "cwe": "CWE-79",
         "confidence": "MEDIUM"
       }
+    },
+    {
+      "id": "moodle-request-file-read",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "file_get_contents($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "readfile($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "fopen($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        }
+      ],
+      "message": "Raw request data reaches a filesystem read path. Resolve authorised files through Moodle File API or validate a confined path.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-22",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-request-file-mutation",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "file_put_contents($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "unlink($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "mkdir($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        }
+      ],
+      "message": "Raw request data reaches a filesystem mutation path. Review authorised storage and path confinement.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-22",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-request-redirect",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "redirect($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        }
+      ],
+      "message": "Raw request data reaches a redirect destination. Use a fixed local route or an explicitly validated destination.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-601",
+        "confidence": "MEDIUM"
+      }
     }
   ]
 }
