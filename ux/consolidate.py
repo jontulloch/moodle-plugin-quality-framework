@@ -71,6 +71,10 @@ add("Keyboard and accessible interactions",access.get("interactionStatus","Untes
     "Tests whether a synthetic user can navigate controls, open and close guidance, correct an invalid form, receive a status message and leave the tested controls without a mouse. It also checks selected accessible names and whether focused controls are exposed at two screen widths.")
 add("Interaction fault detection",access.get("interactionProbeStatus","Untested"),
     "Verifies that the tests identify a deliberately trapped keyboard focus, covered control and missing status semantics. These are intentional test defects, not normal findings.")
+add("Visual accessibility preferences",access.get("visualAccessibilityStatus","Untested"),
+    "Exercises selected tasks with enlarged text, narrow screens, increased text spacing, forced colours and reduced motion. Samples focus appearance and selected button sizes. Passing checks support but do not establish visual accessibility.")
+add("Visual accessibility fault detection",access.get("visualAccessibilityProbeStatus","Untested"),
+    "Checks that deliberately introduced horizontal overflow, clipped text and undersized buttons are detected. These defects are not part of the normal interface.")
 metrics=read(folder,"metrics.json")
 resources=read(folder,"relative-resources.json")
 add("Page speed and stability",(metrics or {}).get("status","Untested"),
@@ -159,6 +163,28 @@ for item in access.get("interactions",[]):
     label=interaction_labels.get(item["id"],item["id"])
     ir.append(f"<tr><th scope='row'>{esc(label)}</th><td>{esc(item['status'])}</td><td>{esc(', '.join(item['criteria']))}</td></tr>")
 access_detail+="<table><thead><tr><th scope='col'>Tested interaction</th><th scope='col'>Outcome</th><th scope='col'>Relevant WCAG criteria</th></tr></thead><tbody>"+"".join(ir)+"</tbody></table>" if ir else "<p>No interaction evidence available.</p>"
+visual_labels={
+    "text-enlargement":"Text enlarged to twice its original size (CSS simulation)",
+    "reflow-320":"Content reflow at a narrow 320 CSS pixel viewport",
+    "text-spacing":"Increased line, letter, word and paragraph spacing",
+    "forced-colours":"Forced-colour preference and task completion",
+    "reduced-motion":"Reduced-motion preference and dialogue task completion",
+    "focus-appearance":"Keyboard focus appearance change and exposure",
+    "target-size":"Selected buttons at least 24 by 24 CSS pixels",
+    "probe-reflow":"Deliberate horizontal overflow detected",
+    "probe-clipping":"Deliberate vertical text clipping detected",
+    "probe-target-size":"Deliberately undersized button detected",
+}
+access_detail+="<h3>Visual accessibility evidence</h3><p>These checks cover a sample interface and selected controls. CSS text enlargement is not actual browser zoom; the 320px test does not certify full-page reflow. Forced-colour and reduced-motion tests establish task completion, not contrast or motion conformance. Focus CSS changes do not prove a perceptible indicator. Target spacing exceptions and other controls require separate assessment. Screenshots are review evidence, not approved baselines.</p>"
+vr=[]
+for item in access.get("visualAccessibility",[]):
+    label=visual_labels.get(item["id"],item["id"])
+    image=find(folder,item["id"]+".png") if item.get("screenshot") else None
+    link=f"<a href='{esc(image.relative_to(root).as_posix())}'>View screenshot</a>" if image else "Not available"
+    if item.get("probe"):
+        label+=" (controlled fault)"
+    vr.append(f"<tr><th scope='row'>{esc(label)}</th><td>{esc(item['status'])}</td><td>{esc(', '.join(item['criteria']) or 'Supplementary check')}</td><td>{link}</td></tr>")
+access_detail+="<table><thead><tr><th scope='col'>Scenario</th><th scope='col'>Outcome</th><th scope='col'>Relevant criteria</th><th scope='col'>Visual evidence</th></tr></thead><tbody>"+"".join(vr)+"</tbody></table>" if vr else "<p>No visual accessibility evidence available.</p>"
 links=[]
 for folder in ("ux-pilot-evidence","moodle-ux-html-report"):
     p=find(folder,"quality-report.html")

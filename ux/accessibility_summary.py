@@ -54,5 +54,15 @@ def interaction_status(ids):
     return "Pass" if {r["id"] for r in records if r["status"]=="Pass"}==ids else "Untested"
 out.update(interactions=interactions,interactionStatus=interaction_status(interaction_ids),
            interactionProbeStatus=interaction_status(probe_ids))
+visual_ids={"text-enlargement","reflow-320","text-spacing","forced-colours","reduced-motion","focus-appearance","target-size"}
+visual_probe_ids={"probe-reflow","probe-clipping","probe-target-size"}
+visual=[json.loads(p.read_text()) for p in sorted((root/"visual-accessibility").glob("*.json"))]
+def visual_status(ids):
+    records=[r for r in visual if r["id"] in ids]
+    if any(r["status"]=="Fail" for r in records):
+        return "Fail"
+    return "Pass" if {r["id"] for r in records if r["status"]=="Pass"}==ids else "Untested"
+out.update(visualAccessibility=visual,visualAccessibilityStatus=visual_status(visual_ids),
+           visualAccessibilityProbeStatus=visual_status(visual_probe_ids))
 root.mkdir(exist_ok=True)
 (root/"accessibility-summary.json").write_text(json.dumps(out,indent=2),encoding="utf-8")
