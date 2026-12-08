@@ -40,3 +40,6 @@ Phase 2 already runs PHP syntax, coding standards, PHPUnit, privacy-provider tes
 
 ## 3B.1 initial increment
 See [static source security pilot](PHASE_3B_1.md). First five narrow rules, isolated controls and sanitized evidence implemented; runtime verification pending.
+
+## Living security intelligence (agreed extension)
+3B.1e: broaden original rules and strengthen controls. 3B.1f: evaluate external rule sources and their exact licences; no redistribution of restricted rule content, no external source upload, separate advisory candidate results, approved immutable references. 3B.1g: scheduled weekly metadata/change checks and reviewable update proposals, no automatic adoption. Use least-privilege read-only monitoring; isolate any future proposal writer, no automatic merges or privileged untrusted PR execution. Record upstream revision, licence, compatibility, changed coverage and regression results before approval. Dependency advisory freshness handled separately in 3B.4. Consider extending maintenance to other standards and tools. No schedule active until implementation and default-branch adoption.

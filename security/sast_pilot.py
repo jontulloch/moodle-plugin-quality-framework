@@ -10,10 +10,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "security/rules.json"
 VERSION = "1.188.0"
-EXPECTED = {r["id"]:r for r in json.loads(RULES.read_text())["rules"]}
+RULE_LIST = json.loads(RULES.read_text())["rules"]
+EXPECTED = {r["id"]:r for r in RULE_LIST}
+PROBE_MAP = json.loads((ROOT / "security/probe-expectations.json").read_text())
+PROBE_EXPECTED = Counter((f"security/fixtures/defective/{path}", rule) for path, rules in PROBE_MAP.items() for rule in rules)
+if len(EXPECTED) != len(RULE_LIST) or set(rule for _,rule in PROBE_EXPECTED) != set(EXPECTED):
+    raise ValueError("Invalid rule or probe inventory")
 
 def inspect(data, expected_paths):
-    if not isinstance(data,dict) or data.get("errors") != []:
+    if not isinstance(data,dict) or data.get("errors") != [] or not isinstance(data.get("results"),list):
         raise ValueError("Scanner errors or invalid output")
     scanned = data.get("paths",{}).get("scanned")
     if isinstance(scanned,list):
@@ -24,6 +29,8 @@ def inspect(data, expected_paths):
         raise ValueError("Duplicate scanned path")
     findings=[]
     for item in data["results"]:
+        if type(item.get("start",{}).get("line")) is not int or item["start"]["line"] < 1:
+            raise ValueError("Invalid finding location")
         rule=item["check_id"]
         item_path=Path(item["path"]).as_posix()
         if rule not in EXPECTED or item_path not in scanned:
@@ -45,10 +52,9 @@ def scan(target):
     return {"scannedFiles":len(paths),"findings":inspect(json.loads(proc.stdout),paths)}
 
 def evaluate(clean,defective,normal):
-    probes=Counter(f["rule"] for f in defective["findings"])
-    expected=Counter(EXPECTED.keys())
-    # Each rule must detect its own isolated example exactly once.
-    if clean["findings"] or probes!=expected:
+    probes=Counter((f["path"],f["rule"]) for f in defective["findings"])
+    # Match expected rule and source file, not just the total count.
+    if clean["findings"] or probes!=PROBE_EXPECTED:
         return "Fail"
     if any(f["severity"]=="ERROR" for f in normal["findings"]):
         return "Fail"
@@ -59,7 +65,7 @@ def main():
     out.parent.mkdir(parents=True,exist_ok=True)
     result={"schemaVersion":1,"component":"local_qualitytest","testedRevision":os.getenv("GITHUB_SHA",""),
         "runId":os.getenv("GITHUB_RUN_ID",""),"tool":"Semgrep CE","version":VERSION,
-        "ruleDigest":hashlib.sha256(RULES.read_bytes()).hexdigest(),"ruleCount":len(EXPECTED),
+        "ruleDigest":hashlib.sha256(RULES.read_bytes()).hexdigest(),"ruleCount":len(EXPECTED),"expectedProbeCount":sum(PROBE_EXPECTED.values()),
         "scope":"fixtures/local_qualitytest PHP and JavaScript files only",
         "status":"Fail","limitation":"Selected syntactic patterns and limited intraprocedural taint analysis only; no proof of exploitability or security compliance. Mustache/inline template JS and other file types excluded. All matches require contextual review."}
     stage="version"
@@ -80,11 +86,11 @@ def main():
         result["error"]=type(exc).__name__
         result["stage"]=stage
         # Only allow known, source-free diagnostic messages.
-        safe={"Scanner errors or invalid output","Scanner coverage differs from expected PHP/JS files","Duplicate scanned path","Unexpected rule or path","Empty scan scope","Unexpected scanner version"}
+        safe={"Scanner errors or invalid output","Scanner coverage differs from expected PHP/JS files","Duplicate scanned path","Invalid finding location","Unexpected rule or path","Empty scan scope","Unexpected scanner version"}
         if str(exc) in safe or (isinstance(exc,ValueError) and str(exc).startswith("Scanner execution failed: exit ")):
             result["diagnostic"]=str(exc)
     out.write_text(json.dumps(result,indent=2),encoding="utf-8")
-    print(json.dumps({"status":result["status"],"ruleCount":result["ruleCount"],"error":result.get("error"),"stage":result.get("stage"),"diagnostic":result.get("diagnostic"),"completedScopes":[k for k in ("clean","defective","normal") if k in result],"scopeCounts":{k:{"files":result[k]["scannedFiles"],"findings":len(result[k]["findings"])} for k in ("clean","defective","normal") if k in result},"probeRules":sorted(f["rule"] for f in result.get("defective",{}).get("findings",[]))}))
+    print(json.dumps({"status":result["status"],"ruleCount":result["ruleCount"],"error":result.get("error"),"stage":result.get("stage"),"diagnostic":result.get("diagnostic"),"completedScopes":[k for k in ("clean","defective","normal") if k in result],"scopeCounts":{k:{"files":result[k]["scannedFiles"],"findings":len(result[k]["findings"])} for k in ("clean","defective","normal") if k in result},"probeRules":sorted(f["rule"] for f in result.get("defective",{}).get("findings",[])),"expectedProbeCount":result["expectedProbeCount"],"missingProbes":[{"path":p,"rule":r,"count":n} for (p,r),n in (PROBE_EXPECTED-Counter((f["path"],f["rule"]) for f in result.get("defective",{}).get("findings",[]))).items()],"unexpectedProbes":[{"path":p,"rule":r,"count":n} for (p,r),n in (Counter((f["path"],f["rule"]) for f in result.get("defective",{}).get("findings",[]))-PROBE_EXPECTED).items()]}))
     return result["status"]=="Fail"
 if __name__=="__main__":
     sys.exit(main())

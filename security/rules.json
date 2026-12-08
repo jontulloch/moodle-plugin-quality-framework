@@ -31,7 +31,7 @@
       "languages": [
         "php"
       ],
-      "pattern": "unserialize($DATA)",
+      "pattern": "unserialize($DATA, ...)",
       "message": "Review deserialisation of data; prefer a structured format such as JSON.",
       "severity": "ERROR",
       "metadata": {
@@ -77,6 +77,24 @@
         },
         {
           "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
         }
       ],
       "pattern-sinks": [
@@ -131,6 +149,24 @@
         },
         {
           "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
         }
       ],
       "pattern-sinks": [
@@ -173,6 +209,21 @@
         },
         {
           "pattern": "window.location.hash"
+        },
+        {
+          "pattern": "document.cookie"
+        },
+        {
+          "pattern": "localStorage.getItem(...)"
+        },
+        {
+          "pattern": "sessionStorage.getItem(...)"
+        },
+        {
+          "pattern": "window.localStorage.getItem(...)"
+        },
+        {
+          "pattern": "window.sessionStorage.getItem(...)"
         }
       ],
       "pattern-sinks": [
@@ -188,7 +239,7 @@
         }
       ],
       "pattern-sanitizers": [],
-      "message": "URL-derived data reaches HTML insertion; prefer text rendering.",
+      "message": "URL, cookie or browser-storage data reaches HTML insertion; prefer text rendering.",
       "severity": "ERROR",
       "metadata": {
         "cwe": "CWE-79",
@@ -207,6 +258,24 @@
         },
         {
           "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
         }
       ],
       "pattern-sinks": [
@@ -260,6 +329,24 @@
         },
         {
           "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
         }
       ],
       "pattern-sinks": [
@@ -313,6 +400,24 @@
         },
         {
           "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
         }
       ],
       "pattern-sinks": [
