@@ -333,6 +333,180 @@
         "cwe": "CWE-601",
         "confidence": "MEDIUM"
       }
+    },
+    {
+      "id": "php-legacy-hash-review",
+      "languages": [
+        "php"
+      ],
+      "pattern-either": [
+        {
+          "pattern": "md5(...)"
+        },
+        {
+          "pattern": "sha1(...)"
+        },
+        {
+          "pattern": "hash('md5', ...)"
+        },
+        {
+          "pattern": "hash('sha1', ...)"
+        }
+      ],
+      "message": "Review legacy hash use. Do not use MD5 or SHA-1 for password storage, signatures or other security-sensitive purposes; non-security checksums may be legitimate.",
+      "severity": "WARNING",
+      "metadata": {
+        "cwe": "CWE-328",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-predictable-random-review",
+      "languages": [
+        "php"
+      ],
+      "pattern-either": [
+        {
+          "pattern": "rand(...)"
+        },
+        {
+          "pattern": "mt_rand(...)"
+        }
+      ],
+      "message": "Review use of non-cryptographic randomness; use random_bytes or random_int for security-sensitive values.",
+      "severity": "WARNING",
+      "metadata": {
+        "cwe": "CWE-338",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-disabled-tls-verification",
+      "languages": [
+        "php"
+      ],
+      "pattern-either": [
+        {
+          "pattern": "curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, false)"
+        },
+        {
+          "pattern": "curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, 0)"
+        },
+        {
+          "pattern": "curl_setopt($HANDLE, CURLOPT_SSL_VERIFYHOST, 0)"
+        }
+      ],
+      "message": "TLS peer or hostname verification explicitly disabled. Preserve certificate and hostname validation.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-295",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-ecb-encryption-review",
+      "languages": [
+        "php"
+      ],
+      "pattern-either": [
+        {
+          "pattern": "openssl_encrypt($DATA, 'aes-128-ecb', ...)"
+        },
+        {
+          "pattern": "openssl_encrypt($DATA, 'aes-256-ecb', ...)"
+        },
+        {
+          "pattern": "openssl_encrypt($DATA, 'des-ecb', ...)"
+        }
+      ],
+      "message": "Review obsolete or ECB encryption mode; use authenticated encryption appropriate to the threat model.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-327",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-credential-logging",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param('password', ...)"
+        },
+        {
+          "pattern": "optional_param('password', ...)"
+        },
+        {
+          "pattern": "required_param('token', ...)"
+        },
+        {
+          "pattern": "optional_param('token', ...)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "error_log($VALUE, ...)"
+            },
+            {
+              "focus-metavariable": "$VALUE"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "debugging($VALUE, ...)"
+            },
+            {
+              "focus-metavariable": "$VALUE"
+            }
+          ]
+        }
+      ],
+      "message": "Request credential data reaches a diagnostic logging operation. Log non-sensitive events instead.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-532",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-password-plaintext-storage",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param('password', ...)"
+        },
+        {
+          "pattern": "optional_param('password', ...)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "set_config($NAME, $VALUE, ...)"
+            },
+            {
+              "focus-metavariable": "$VALUE"
+            }
+          ]
+        }
+      ],
+      "message": "Raw password request data reaches persistent configuration storage. Review credential handling and avoid persisting user passwords.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-256",
+        "confidence": "MEDIUM"
+      }
     }
   ]
 }
