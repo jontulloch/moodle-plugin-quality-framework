@@ -23,7 +23,7 @@ function capability_signals(string $source): array {
         if ($t === ';') { $statementStart = $paren === 0 && $depth === 0; continue; }
         if (is_array($t)) {
             if ($t[0] === T_OPEN_TAG) { $statementStart = true; continue; }
-            if (in_array($t[0], [T_RETURN, T_EXIT, T_THROW, T_GOTO], true)) $priorExit = true;
+            if (in_array($t[0], [T_RETURN, T_EXIT, T_THROW, T_GOTO, T_IF, T_ELSEIF, T_ELSE, T_SWITCH, T_FOR, T_FOREACH, T_WHILE, T_DO, T_TRY, T_CATCH, T_FINALLY, T_FUNCTION, T_FN, T_NAMESPACE, T_USE], true)) $priorExit = true;
             if (in_array($t[0], [T_ECHO, T_PRINT, T_INLINE_HTML], true)) {
                 $operations[] = $i;
             }
@@ -34,7 +34,7 @@ function capability_signals(string $source): array {
                 $prev = $ts[$i-1] ?? null;
                 $member = is_array($prev) && in_array($prev[0], [T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON,T_FUNCTION,T_NEW], true);
                 if (!$member && in_array($name, ['user_has_role_assignment', 'get_user_roles', 'get_role_users'], true)) $roles[] = ['name'=>$name,'line'=>$t[2]];
-                if (!$member && in_array($name,$names,true)) {
+                if (!$member && in_array($name,$names,true) && !(is_array($ts[$i+2]??null) && $ts[$i+2][0]===T_ELLIPSIS && ($ts[$i+3]??null)===')')) {
                     $arg = $ts[$i+2] ?? null;
                     if ($name !== 'is_siteadmin' && is_array($arg) && $arg[0] === T_CONSTANT_ENCAPSED_STRING) {
                         $cap = substr($arg[1],1,-1);

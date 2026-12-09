@@ -12,7 +12,9 @@
     "shared.php": "missing-direct-signal",
     "guest.php": "early-direct-signal",
     "qualified.php": "early-direct-signal",
-    "exit.php": "conditional-or-indirect-signal"
+    "exit.php": "conditional-or-indirect-signal",
+    "alternative.php": "conditional-or-indirect-signal",
+    "callable.php": "missing-direct-signal"
   },
   "normal": {
     "index.php": "early-direct-signal",

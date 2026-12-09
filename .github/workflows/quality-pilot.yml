@@ -44,6 +44,11 @@ jobs:
           done
       - name: Verify accessibility evidence logic
         run: python3 -m unittest discover -s ux -p 'test_*.py'
+      - name: Enforce Moodle security pilot evidence
+        if: always()
+        env:
+          SECURITY_RESULT: ${{ needs.security.result }}
+        run: python3 security/moodle_evidence_gate.py consolidated "$SECURITY_RESULT"
       - name: Generate consolidated assessment
         if: always()
         env:

@@ -13,7 +13,7 @@ def scan(path):
     scanned=data["scannedPhp"]
     excluded=data["excludedPhp"]
     entries=data["entries"]
-    if not scanned or len(set(scanned))!=len(scanned) or set(scanned)&set(excluded):
+    if not scanned or len(set(scanned))!=len(scanned) or len(set(excluded))!=len(excluded) or set(scanned)&set(excluded):
         raise ValueError("Invalid file inventory")
     if len({e["path"] for e in entries})!=len(entries) or any(e["path"] not in scanned or not e["kinds"] for e in entries):
         raise ValueError("Invalid entry inventory")

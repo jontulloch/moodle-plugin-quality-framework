@@ -23,7 +23,7 @@ function csrf_signals(string $source): array {
         if ($t === ';') { $start=$depth===0 && $paren===0; continue; }
         if (is_array($t)) {
             if ($t[0] === T_OPEN_TAG) { $start=true; continue; }
-            if (in_array($t[0],[T_RETURN,T_EXIT,T_THROW,T_GOTO,T_IF,T_ELSEIF,T_ELSE,T_SWITCH,T_FOR,T_FOREACH,T_WHILE,T_DO,T_TRY,T_CATCH,T_FINALLY,T_FUNCTION,T_FN],true)) $uncertain=true;
+            if (in_array($t[0],[T_RETURN,T_EXIT,T_THROW,T_GOTO,T_IF,T_ELSEIF,T_ELSE,T_SWITCH,T_FOR,T_FOREACH,T_WHILE,T_DO,T_TRY,T_CATCH,T_FINALLY,T_FUNCTION,T_FN,T_NAMESPACE,T_USE],true)) $uncertain=true;
             $n=$name($t);
             $prev=$ts[$i-1] ?? null;
             $next=$ts[$i+1] ?? null;
@@ -33,7 +33,7 @@ function csrf_signals(string $source): array {
             if ($next==='(' && in_array($t[0],[T_STRING,T_NAME_FULLY_QUALIFIED],true)) {
                 $member=is_array($prev)&&in_array($prev[0],[T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON],true);
                 $declaration=is_array($prev)&&in_array($prev[0],[T_FUNCTION,T_NEW],true);
-                if (!$member&&!$declaration&&in_array($n,['require_sesskey','confirm_sesskey','sesskey'],true)) {
+                if (!$member&&!$declaration&&in_array($n,['require_sesskey','confirm_sesskey','sesskey'],true) && !(is_array($ts[$i+2]??null) && $ts[$i+2][0]===T_ELLIPSIS && ($ts[$i+3]??null)===')')) {
                     $guards[]=['name'=>$n,'line'=>$t[2],'index'=>$i,'earlyCandidate'=>$n==='require_sesskey'&&$depth===0&&$paren===0&&$start&&!$uncertain];
                 }
                 if (!$declaration&&(($member&&in_array($n,$dml,true))||($member&&in_array($n,$file,true))||(!$member&&in_array($n,$global,true)))) {

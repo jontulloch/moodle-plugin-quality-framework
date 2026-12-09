@@ -88,6 +88,10 @@ assessment=read("security-pilot-evidence","assessment.json") or {}
 add("Academic assessment security signals", "Partial" if assessment.get("status")=="Pass" else "Fail" if assessment else "Untested",
     f"{len(assessment.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {assessment.get('status','Untested')}. Academic confidentiality and integrity are not established by API recognition.",
     "Use templates/ASSESSMENT_SECURITY_REVIEW.md for applicable submission, grade, release, anonymity, extension, rubric, ownership and audit tests.")
+moodle_gate=read(".","moodle-security-gate.json") or {}
+add("Moodle security pilot evidence gate", "Partial" if moodle_gate.get("status")=="Pass" else "Fail" if moodle_gate else "Untested",
+    f"Evidence verification: {moodle_gate.get('status','Untested')}; {len(moodle_gate.get('blockers',[]))} blockers. A verified scanner is not a verified security control.",
+    "Resolve evidence blockers and complete contextual and dynamic security review before release.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",

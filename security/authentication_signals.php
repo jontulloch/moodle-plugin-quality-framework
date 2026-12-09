@@ -21,7 +21,7 @@ function auth_signals(string $source): array {
         if ($t === ';') { $statementStart = $paren === 0 && $depth === 0; continue; }
         if (is_array($t)) {
             if ($t[0] === T_OPEN_TAG) { $statementStart = true; continue; }
-            if (in_array($t[0], [T_RETURN, T_EXIT, T_THROW, T_GOTO], true)) $priorExit = true;
+            if (in_array($t[0], [T_RETURN, T_EXIT, T_THROW, T_GOTO, T_IF, T_ELSEIF, T_ELSE, T_SWITCH, T_FOR, T_FOREACH, T_WHILE, T_DO, T_TRY, T_CATCH, T_FINALLY, T_FUNCTION, T_FN, T_NAMESPACE, T_USE], true)) $priorExit = true;
             if (in_array($t[0], [T_ECHO, T_PRINT, T_INLINE_HTML], true)) {
                 $operations[] = $i;
             }
@@ -31,7 +31,7 @@ function auth_signals(string $source): array {
             if (in_array($t[0], [T_STRING, T_NAME_FULLY_QUALIFIED], true) && ($ts[$i+1] ?? null) === '(') {
                 $prev = $ts[$i-1] ?? null;
                 $member = is_array($prev) && in_array($prev[0], [T_OBJECT_OPERATOR,T_NULLSAFE_OBJECT_OPERATOR,T_DOUBLE_COLON,T_FUNCTION,T_NEW], true);
-                if (!$member && in_array($name,$names,true)) {
+                if (!$member && in_array($name,$names,true) && !(is_array($ts[$i+2]??null) && $ts[$i+2][0]===T_ELLIPSIS && ($ts[$i+3]??null)===')')) {
                     $guards[] = ['index'=>$i,'line'=>$t[2],'name'=>$name,
                         'directTopLevel'=>$depth === 0 && $paren === 0 && $statementStart && !$priorExit];
                 }

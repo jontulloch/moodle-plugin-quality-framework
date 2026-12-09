@@ -66,6 +66,16 @@
       "classification": "early-direct-signal",
       "unresolvedLocal": [],
       "roleSignals": 0
+    },
+    "alternative.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "callable.php": {
+      "classification": "missing-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
     }
   },
   "normal": {

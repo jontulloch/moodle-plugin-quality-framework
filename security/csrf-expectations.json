@@ -194,6 +194,28 @@
       "reviewFlags": [
         "no-selected-method-indicator"
       ]
+    },
+    "alternative.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "callable.php": {
+      "classification": "missing-session-key-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
     }
   },
   "normal": {
