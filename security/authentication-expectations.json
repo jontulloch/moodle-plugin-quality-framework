@@ -1,0 +1,21 @@
+{
+  "controls": {
+    "early.php": "early-direct-signal",
+    "course.php": "early-direct-signal",
+    "missing.php": "missing-direct-signal",
+    "late.php": "late-direct-signal",
+    "conditional.php": "conditional-or-indirect-signal",
+    "unbraced.php": "conditional-or-indirect-signal",
+    "comment.php": "missing-direct-signal",
+    "method.php": "missing-direct-signal",
+    "declaration.php": "missing-direct-signal",
+    "shared.php": "missing-direct-signal",
+    "guest.php": "early-direct-signal",
+    "qualified.php": "early-direct-signal",
+    "exit.php": "conditional-or-indirect-signal"
+  },
+  "normal": {
+    "index.php": "early-direct-signal",
+    "interaction.php": "early-direct-signal"
+  }
+}

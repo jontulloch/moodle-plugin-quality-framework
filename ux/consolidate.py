@@ -60,6 +60,10 @@ inventory=read("security-pilot-evidence","entrypoints.json") or {}
 add("Moodle entry-point inventory", "Partial" if inventory.get("status")=="Pass" else "Fail" if inventory else "Untested",
     f"{len(inventory.get('normal',{}).get('entries',[]))} candidate entry files identified; inventory execution: {inventory.get('status','Untested')}. Authentication and authorization not yet assessed.",
     "Review each candidate route and its required controls; inventory is not proof of protection.")
+auth=read("security-pilot-evidence","authentication.json") or {}
+add("Moodle authentication signals", "Partial" if auth.get("status")=="Pass" else "Fail" if auth else "Untested",
+    f"{len(auth.get('normal',[]))} candidate files assessed; control verification: {auth.get('status','Untested')}. A direct login signal does not prove access protection.",
+    "Review login arguments, guest/public access policy, indirect checks, execution paths and actual denied-access tests.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",
