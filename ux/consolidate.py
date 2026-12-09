@@ -68,6 +68,10 @@ capabilities=read("security-pilot-evidence","capabilities.json") or {}
 add("Moodle capability signals", "Partial" if capabilities.get("status")=="Pass" else "Fail" if capabilities else "Untested",
     f"{len(capabilities.get('normal',{}).get('entries',[]))} web candidates assessed; control verification: {capabilities.get('status','Untested')}. Missing or early signals require review.",
     "Review capability definitions, enforcement, context, role assumptions and direct-operation authorization tests.")
+contexts=read("security-pilot-evidence","contexts.json") or {}
+add("Moodle context and group signals", "Partial" if contexts.get("status")=="Pass" else "Fail" if contexts else "Untested",
+    f"{len(contexts.get('normal',{}).get('entries',[]))} web candidates assessed; control verification: {contexts.get('status','Untested')}. Context and membership indicators do not prove resource access protection.",
+    "Review resource-to-context binding, course/group membership, ownership and denied-access tests.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",
