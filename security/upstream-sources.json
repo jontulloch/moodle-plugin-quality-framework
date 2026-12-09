@@ -10,7 +10,16 @@
       "license": "Semgrep Rules License v1.0",
       "licenseUrl": "https://semgrep.dev/legal/rules-license/",
       "mode": "metadata-only",
-      "reason": "Internal use only; no public redistribution or service use."
+      "reason": "Internal use only; no public redistribution or service use.",
+      "monitorBaseline": {
+        "defaultBranch": "develop",
+        "archived": false,
+        "spdx": "NOASSERTION",
+        "license": {
+          "path": "LICENSE",
+          "sha": "cd16fded1a1e713f65d43654bb64d0c47c997fbf"
+        }
+      }
     },
     {
       "id": "opengrep-rules",
@@ -20,7 +29,16 @@
       "license": "LGPL-2.1 with Commons Clause",
       "licenseUrl": "https://github.com/opengrep/opengrep-rules/blob/main/LICENSE",
       "mode": "excluded",
-      "reason": "Archived; restricted commercial use."
+      "reason": "Archived; restricted commercial use.",
+      "monitorBaseline": {
+        "defaultBranch": "main",
+        "archived": true,
+        "spdx": "NOASSERTION",
+        "license": {
+          "path": "LICENSE",
+          "sha": "14dc405fed698e4872c8ac8b07e18b57feec9082"
+        }
+      }
     },
     {
       "id": "owasp-asvs",
@@ -30,7 +48,16 @@
       "license": "CC-BY-SA-4.0",
       "licenseUrl": "https://github.com/OWASP/ASVS/blob/master/LICENSE.md",
       "mode": "metadata-only",
-      "reason": "Reference standard, not executable rules; retain attribution and share-alike."
+      "reason": "Reference standard, not executable rules; retain attribution and share-alike.",
+      "monitorBaseline": {
+        "defaultBranch": "master",
+        "archived": false,
+        "spdx": "CC-BY-SA-4.0",
+        "license": {
+          "path": "LICENSE.md",
+          "sha": "2d58298e6eda10e7204abb52722efbc840db2390"
+        }
+      }
     },
     {
       "id": "mitre-cwe",
@@ -56,6 +83,15 @@
         "rulePath": "php-web-taint.yaml",
         "ruleBlob": "4cb988897760ff0056562a3cf300abeaf4c0d738",
         "ruleId": "robusta-php-extract-superglobal"
+      },
+      "monitorBaseline": {
+        "defaultBranch": "main",
+        "archived": false,
+        "spdx": "MIT",
+        "license": {
+          "path": "LICENSE",
+          "sha": "172ec1448e7312591cff1f3e875b13b6b3cc2fa3"
+        }
       }
     }
   ]

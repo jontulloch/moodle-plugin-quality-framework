@@ -19,6 +19,8 @@ jobs:
     uses: ./.github/workflows/moodle-ux-pilot.yml
   security:
     uses: ./.github/workflows/security-pilot.yml
+  upstream-monitor:
+    uses: ./.github/workflows/upstream-monitor.yml
   report:
     permissions:
       contents: read
