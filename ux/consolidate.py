@@ -56,6 +56,10 @@ sast=read("security-pilot-evidence","sast.json") or {}
 sast_status=sast.get("status","Untested") if outcome("SECURITY")=="Pass" else outcome("SECURITY")
 add("Static source security pilot",sast_status,
     f"{sast.get('ruleCount',0)} local rules; {sast.get('normal',{}).get('scannedFiles',0)} PHP/JS files scanned; {len(sast.get('normal',{}).get('findings',[]))} normal findings. Clean and defective controls are separate. This does not establish security compliance.")
+inventory=read("security-pilot-evidence","entrypoints.json") or {}
+add("Moodle entry-point inventory", "Partial" if inventory.get("status")=="Pass" else "Fail" if inventory else "Untested",
+    f"{len(inventory.get('normal',{}).get('entries',[]))} candidate entry files identified; inventory execution: {inventory.get('status','Untested')}. Authentication and authorization not yet assessed.",
+    "Review each candidate route and its required controls; inventory is not proof of protection.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",

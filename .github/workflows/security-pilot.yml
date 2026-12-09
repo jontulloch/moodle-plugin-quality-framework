@@ -27,6 +27,8 @@ jobs:
         if: always()
         continue-on-error: true
         run: python3 security/upstream_candidate.py security-results/upstream-candidate.json
+      - name: Inventory Moodle entry points
+        run: python3 security/entrypoint_pilot.py security-results/entrypoints.json
       - name: Upload sanitized security evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
