@@ -1,0 +1,89 @@
+{
+  "controls": {
+    "native-db.php": [
+      "native-database-api",
+      "native-database-connection"
+    ],
+    "bound-sql.php": [
+      "moodle-sql-call"
+    ],
+    "dynamic-sql.php": [
+      "moodle-sql-call",
+      "nonliteral-sql-review"
+    ],
+    "missing-binding.php": [
+      "moodle-sql-call",
+      "sql-placeholder-without-argument-review"
+    ],
+    "dml.php": [
+      "moodle-dml-call"
+    ],
+    "typed.php": [
+      "moodle-parameter-call"
+    ],
+    "raw.php": [
+      "moodle-parameter-call",
+      "raw-parameter-review"
+    ],
+    "dynamic-type.php": [
+      "moodle-parameter-call",
+      "unresolved-parameter-type"
+    ],
+    "request.php": [
+      "direct-request-data"
+    ],
+    "native-file.php": [
+      "native-filesystem-review"
+    ],
+    "managed-file.php": [
+      "moodle-file-api-signal"
+    ],
+    "output.php": [
+      "output-formatting-signal",
+      "template-rendering-signal"
+    ],
+    "url.php": [
+      "moodle-url-construction",
+      "redirect-call"
+    ],
+    "dynamic-url.php": [
+      "dynamic-redirect-review",
+      "dynamic-url-base-review",
+      "moodle-url-construction",
+      "redirect-call",
+      "unescaped-url-output-review"
+    ],
+    "config.php": [
+      "moodle-config-call",
+      "sensitive-config-name-review"
+    ],
+    "config-normal.php": [
+      "moodle-config-call"
+    ],
+    "comment.php": [],
+    "method.php": [],
+    "helper.php": [
+      "moodle-dml-call"
+    ],
+    "classes/worker.php": [
+      "native-filesystem-review"
+    ]
+  },
+  "normal": {
+    "index.php": [
+      "moodle-parameter-call",
+      "moodle-url-construction"
+    ],
+    "interaction.php": [
+      "moodle-url-construction",
+      "template-rendering-signal",
+      "unescaped-url-output-review"
+    ],
+    "classes/privacy/provider.php": [],
+    "lang/en/local_qualitytest.php": [],
+    "version.php": []
+  },
+  "excludedControls": [
+    "tests/ignored.php"
+  ]
+}

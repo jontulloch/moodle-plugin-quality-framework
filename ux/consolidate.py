@@ -76,6 +76,10 @@ csrf=read("security-pilot-evidence","csrf.json") or {}
 add("Moodle CSRF and mutation signals", "Partial" if csrf.get("status")=="Pass" else "Fail" if csrf else "Untested",
     f"{len(csrf.get('normal',{}).get('entries',[]))} web candidates assessed; control verification: {csrf.get('status','Untested')}. Selected mutation and session-key signals are not proof of request integrity.",
     "Review each mutation, server-side HTTP method enforcement, session-key checks, inherited form protection and rejected-request tests.")
+api=read("security-pilot-evidence","api.json") or {}
+add("Moodle API usage signals", "Partial" if api.get("status")=="Pass" else "Fail" if api else "Untested",
+    f"{len(api.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {api.get('status','Untested')}. API recognition does not establish secure use.",
+    "Review database binding, input types, file access, escaping contexts, URLs and sensitive configuration; consider existing SAST and coding-standard evidence.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",
