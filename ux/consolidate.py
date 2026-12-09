@@ -84,6 +84,10 @@ integrations=read("security-pilot-evidence","integrations.json") or {}
 add("Moodle external function and integration signals", "Partial" if integrations.get("status")=="Pass" else "Fail" if integrations else "Untested",
     f"{len(integrations.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {integrations.get('status','Untested')}. No actual service or external data-transfer verification.",
     "Review service exposure, per-method validation, capability/context checks, outbound destination restrictions, credentials, response validation and AI data boundaries.")
+assessment=read("security-pilot-evidence","assessment.json") or {}
+add("Academic assessment security signals", "Partial" if assessment.get("status")=="Pass" else "Fail" if assessment else "Untested",
+    f"{len(assessment.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {assessment.get('status','Untested')}. Academic confidentiality and integrity are not established by API recognition.",
+    "Use templates/ASSESSMENT_SECURITY_REVIEW.md for applicable submission, grade, release, anonymity, extension, rubric, ownership and audit tests.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",
