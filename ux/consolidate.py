@@ -72,6 +72,10 @@ contexts=read("security-pilot-evidence","contexts.json") or {}
 add("Moodle context and group signals", "Partial" if contexts.get("status")=="Pass" else "Fail" if contexts else "Untested",
     f"{len(contexts.get('normal',{}).get('entries',[]))} web candidates assessed; control verification: {contexts.get('status','Untested')}. Context and membership indicators do not prove resource access protection.",
     "Review resource-to-context binding, course/group membership, ownership and denied-access tests.")
+csrf=read("security-pilot-evidence","csrf.json") or {}
+add("Moodle CSRF and mutation signals", "Partial" if csrf.get("status")=="Pass" else "Fail" if csrf else "Untested",
+    f"{len(csrf.get('normal',{}).get('entries',[]))} web candidates assessed; control verification: {csrf.get('status','Untested')}. Selected mutation and session-key signals are not proof of request integrity.",
+    "Review each mutation, server-side HTTP method enforcement, session-key checks, inherited form protection and rejected-request tests.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",
