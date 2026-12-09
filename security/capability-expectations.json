@@ -1,0 +1,87 @@
+{
+  "controls": {
+    "early.php": {
+      "classification": "early-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "late.php": {
+      "classification": "late-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "missing.php": {
+      "classification": "missing-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "ignored.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "conditional.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "branch.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "unknown.php": {
+      "classification": "early-direct-signal",
+      "unresolvedLocal": [
+        "local/example:unknown"
+      ],
+      "roleSignals": 0
+    },
+    "external.php": {
+      "classification": "early-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "role.php": {
+      "classification": "missing-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 1
+    },
+    "admin.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "comment.php": {
+      "classification": "missing-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "method.php": {
+      "classification": "missing-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "dynamic.php": {
+      "classification": "early-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    }
+  },
+  "normal": {
+    "index.php": {
+      "classification": "missing-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    },
+    "interaction.php": {
+      "classification": "missing-direct-signal",
+      "unresolvedLocal": [],
+      "roleSignals": 0
+    }
+  },
+  "declarations": [
+    "local/example:manage",
+    "local/example:view"
+  ]
+}

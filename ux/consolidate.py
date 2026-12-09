@@ -64,6 +64,10 @@ auth=read("security-pilot-evidence","authentication.json") or {}
 add("Moodle authentication signals", "Partial" if auth.get("status")=="Pass" else "Fail" if auth else "Untested",
     f"{len(auth.get('normal',[]))} candidate files assessed; control verification: {auth.get('status','Untested')}. A direct login signal does not prove access protection.",
     "Review login arguments, guest/public access policy, indirect checks, execution paths and actual denied-access tests.")
+capabilities=read("security-pilot-evidence","capabilities.json") or {}
+add("Moodle capability signals", "Partial" if capabilities.get("status")=="Pass" else "Fail" if capabilities else "Untested",
+    f"{len(capabilities.get('normal',{}).get('entries',[]))} web candidates assessed; control verification: {capabilities.get('status','Untested')}. Missing or early signals require review.",
+    "Review capability definitions, enforcement, context, role assumptions and direct-operation authorization tests.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",
