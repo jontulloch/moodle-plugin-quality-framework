@@ -24,3 +24,6 @@ No production plugin assurance is granted. The new gate is a pilot evidence inte
 
 ## Consolidation increment
 M01–M04 initial regression checks verified in run 48364911928. M05: shared lexical helper, invocation, explicit session inventory reuse and four cache regression tests; partial until CI and further architectural review. M12: elapsed/process/cache instrumentation added; representative performance comparison and reproducible environment remain open. No performance improvement or security certification claimed. All other dispositions unchanged.
+
+## Benchmark and compatibility increment
+Run 48529821050 verified shared execution, all eight domains and seven inventory cache hits. M12: paired benchmark and advisory budgets implemented, CI verification pending; representative scaling, mode-specific memory and dependency pinning remain open. M10: [targeted pinned Moodle 5.2 declaration review](MOODLE_52_API_SOURCE_REVIEW.md) completed; protected assignment methods and three unresolved names documented; comprehensive compatibility/deprecation review remains open. See [outstanding assurance register](SECURITY_DYNAMIC_ASSURANCE_REGISTER.md) for dynamic and manual work. No scanner security certification or release approval.
