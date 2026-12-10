@@ -1,8 +1,8 @@
 <?php
+require_once __DIR__ . '/source_tokens.php';
 // Static review indicators only. Never load inspected PHP.
 function assessment_signals(string $source): array {
-    $ts=array_values(array_filter(token_get_all($source),static fn($t)=>
-        !is_array($t)||!in_array($t[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true)));
+    $ts = quality_source_tokens($source);
     $signals=[];
     $add=static function($id,$line) use (&$signals){$signals[]=['id'=>$id,'line'=>$line];};
     $name=static fn($t)=>is_array($t)?strtolower(ltrim($t[1],'\\')):'';

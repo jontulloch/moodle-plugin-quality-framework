@@ -1,11 +1,11 @@
 <?php
+require_once __DIR__ . '/source_tokens.php';
 // Literal array-key discovery only; never execute db/access.php.
 try {
     if ($argc !== 2 || !is_file($argv[1]) || is_link($argv[1]) || filesize($argv[1]) > 2000000) throw new RuntimeException('Invalid source');
     $source = file_get_contents($argv[1]);
     if ($source === false) throw new RuntimeException('Unreadable source');
-    $ts = array_values(array_filter(token_get_all($source), static fn($t) =>
-        !is_array($t) || !in_array($t[0], [T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true)));
+    $ts = quality_source_tokens($source);
     $caps = [];
     foreach ($ts as $i=>$t) {
         if (is_array($t) && $t[0] === T_CONSTANT_ENCAPSED_STRING && is_array($ts[$i+1] ?? null) && $ts[$i+1][0] === T_DOUBLE_ARROW) {

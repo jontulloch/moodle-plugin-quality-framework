@@ -1,9 +1,8 @@
 <?php
 // Standalone static tokenizer. Never includes or executes inspected PHP.
+require_once __DIR__ . '/source_tokens.php';
 function tokens(string $source): array {
-    return array_values(array_filter(token_get_all($source), static function($t) {
-        return !is_array($t) || !in_array($t[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true);
-    }));
+    return quality_source_tokens($source);
 }
 function inventory(string $root): array {
     if (!is_dir($root) || is_link($root)) {

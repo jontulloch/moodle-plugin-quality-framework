@@ -1,8 +1,8 @@
 <?php
+require_once __DIR__ . '/source_tokens.php';
 // Static source inspection only; no inspected PHP is executed.
 function context_signals(string $source): array {
-    $ts = array_values(array_filter(token_get_all($source), static fn($t) =>
-        !is_array($t) || !in_array($t[0], [T_WHITESPACE,T_COMMENT,T_DOC_COMMENT], true)));
+    $ts = quality_source_tokens($source);
     $contexts = [];
     $requests = [];
     $groups = [];

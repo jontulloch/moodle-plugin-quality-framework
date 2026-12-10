@@ -1,8 +1,8 @@
 <?php
+require_once __DIR__ . '/source_tokens.php';
 // Inspect tokens only; never execute plugin source or contact a service.
 function integration_signals(string $source,string $path): array {
-    $ts=array_values(array_filter(token_get_all($source),static fn($t)=>
-        !is_array($t)||!in_array($t[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true)));
+    $ts = quality_source_tokens($source);
     $signals=[];
     $add=static function($id,$line) use (&$signals) {$signals[]=['id'=>$id,'line'=>$line];};
     $name=static fn($t)=>is_array($t)?strtolower(ltrim($t[1],'\\')):'';

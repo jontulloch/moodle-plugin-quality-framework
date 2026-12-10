@@ -1,8 +1,8 @@
 <?php
+require_once __DIR__ . '/source_tokens.php';
 // Static token analysis only. Never execute inspected code.
 function capability_signals(string $source): array {
-    $ts = array_values(array_filter(token_get_all($source), static fn($t) =>
-        !is_array($t) || !in_array($t[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
+    $ts = quality_source_tokens($source);
     $guards = [];
     $operations = [];
     $depth = 0;
