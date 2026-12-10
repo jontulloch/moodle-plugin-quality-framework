@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "minRuns": 30,
+  "minSpanDays": 14,
+  "lookbackDays": 90,
+  "maxRuns": 300,
+  "safetyMargin": 0.25,
+  "maxRecentMedianRatio": 1.15,
+  "metrics": {
+    "wallMs": {
+      "budgetKey": "maxMedianConsolidatedWallMs",
+      "roundTo": 100
+    },
+    "relativeWall": {
+      "budgetKey": "maxConsolidatedToStandaloneRatio",
+      "roundTo": 0.01
+    }
+  },
+  "policy": "Advisory proposals only. Never automatically relax or apply thresholds. One sample per successful default-branch run; exact workload and environment cohorts."
+}
