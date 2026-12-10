@@ -21,3 +21,6 @@ Basis: source inspection at a59ad409 and verified run 48362273192. This is a tar
 | M15 | Medium | Untrusted filenames, artifact size and trace handling not fully hardened. | Open: 3B.5; current synthetic scope only. |
 
 No production plugin assurance is granted. The new gate is a pilot evidence integrity check, not a security certification. No external API compatibility audit, timing benchmark, or runtime exploitation was performed. Further targeted regression and source review may be needed after CI.
+
+## Consolidation increment
+M01–M04 initial regression checks verified in run 48364911928. M05: shared lexical helper, invocation, explicit session inventory reuse and four cache regression tests; partial until CI and further architectural review. M12: elapsed/process/cache instrumentation added; representative performance comparison and reproducible environment remain open. No performance improvement or security certification claimed. All other dispositions unchanged.
