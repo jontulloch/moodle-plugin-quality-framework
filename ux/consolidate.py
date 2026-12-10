@@ -95,6 +95,9 @@ add("Moodle security pilot evidence gate", "Partial" if moodle_gate.get("status"
 consolidation=read("security-pilot-evidence","scanner-consolidation.json") or {}
 add("Shared scanner execution", "Pass" if consolidation.get("status")=="Pass" else "Fail" if consolidation else "Untested",
     f"Eight pilot domains; elapsed {consolidation.get('elapsedMs','unavailable')} ms, PHP processes {consolidation.get('metrics',{}).get('phpProcesses','unavailable')}, normal inventory cache hits {consolidation.get('metrics',{}).get('inventoryCacheHits','unavailable')}. Synthetic fixture measurement, not a comparative benchmark or actual security assurance.")
+benchmark=read("security-pilot-evidence","scanner-benchmark.json") or {}
+add("Scanner benchmark and full evidence parity", "Partial" if benchmark.get("status")=="Pass" and benchmark.get("budgetWarnings") else "Pass" if benchmark.get("status")=="Pass" else "Fail" if benchmark else "Untested",
+    f"Three paired synthetic runs; standalone median {benchmark.get('median',{}).get('standalone',{}).get('wallMs','unavailable')} ms; consolidated median {benchmark.get('median',{}).get('consolidated',{}).get('wallMs','unavailable')} ms; advisory budget warnings {len(benchmark.get('budgetWarnings',[]))}. Full record equality required.")
 candidate=read("security-pilot-evidence","upstream-candidate.json") or {}
 add("External security rule evaluation (advisory)", "Partial" if candidate.get("status")=="Pass" else "Untested" if not candidate else "Partial",
     f"Candidate result: {candidate.get('status','Untested')}. Approval: not approved. Isolated synthetic evaluation only; does not alter approved security checks.",
