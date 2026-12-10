@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 from entrypoint_pilot import ROOT,scan
+from pilot_shared import inspect
 KEYS=("classification","mutationNames","methodSignals","formSignals","reviewFlags")
 def evaluate(root):
     base=ROOT/root
@@ -14,10 +15,7 @@ def evaluate(root):
         path=e["path"]
         if "web-bootstrap-candidate" not in e["kinds"]:
             continue
-        p=subprocess.run(["php",str(ROOT/"security/csrf_signals.php"),str(base/path)],capture_output=True,text=True,timeout=30)
-        if p.returncode:
-            raise ValueError("CSRF scan failed")
-        row=json.loads(p.stdout)
+        row=inspect("csrf_signals.php",base/path)
         if row["assessment"]!="Review required":
             raise ValueError("Invalid CSRF assessment")
         for key in KEYS:

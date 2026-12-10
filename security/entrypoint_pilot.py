@@ -4,12 +4,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1]
+from pilot_shared import ROOT,inventory_call
 def scan(path):
-    p=subprocess.run(["php",str(ROOT/"security/entrypoint_inventory.php"),str(ROOT/path)],capture_output=True,text=True,timeout=60)
-    if p.returncode:
-        raise ValueError("Inventory execution failed")
-    data=json.loads(p.stdout)
+    data=inventory_call(path)
     scanned=data["scannedPhp"]
     excluded=data["excludedPhp"]
     entries=data["entries"]

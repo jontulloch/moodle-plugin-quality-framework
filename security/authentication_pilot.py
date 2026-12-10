@@ -5,11 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 from entrypoint_pilot import ROOT,scan
+from pilot_shared import inspect
 def assess(path):
-    p=subprocess.run(["php",str(ROOT/"security/authentication_signals.php"),str(path)],capture_output=True,text=True,timeout=30)
-    if p.returncode:
-        raise ValueError("Authentication scan failed")
-    row=json.loads(p.stdout)
+    row=inspect("authentication_signals.php",path)
     if row["classification"] not in {"early-direct-signal","late-direct-signal","conditional-or-indirect-signal","missing-direct-signal"} or row["assessment"]!="Review required":
         raise ValueError("Invalid authentication evidence")
     return row

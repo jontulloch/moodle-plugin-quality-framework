@@ -5,16 +5,14 @@ import subprocess
 import sys
 from pathlib import Path
 from entrypoint_pilot import ROOT,scan
+from pilot_shared import inspect
 
 def evaluate(root):
     base=ROOT/root
     inv=scan(root)
     rows=[]
     for path in inv["scannedPhp"]:
-        p=subprocess.run(["php",str(ROOT/"security/api_signals.php"),str(base/path)],capture_output=True,text=True,timeout=30)
-        if p.returncode:
-            raise ValueError("API scan failed")
-        row=json.loads(p.stdout)
+        row=inspect("api_signals.php",base/path)
         if row["assessment"]!="Review required":
             raise ValueError("Invalid assessment")
         ids=row["signalIds"]

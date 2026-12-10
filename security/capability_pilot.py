@@ -5,12 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 from entrypoint_pilot import ROOT,scan
+from pilot_shared import inspect
 
 def call(script,path):
-    p=subprocess.run(["php",str(ROOT/"security"/script),str(path)],capture_output=True,text=True,timeout=30)
-    if p.returncode:
-        raise ValueError("Capability analysis failed")
-    return json.loads(p.stdout)
+    return inspect(script,path)
 
 def evaluate(root,prefix):
     base=ROOT/root
