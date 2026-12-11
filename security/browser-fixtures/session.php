@@ -26,6 +26,15 @@ if ($CFG->wwwroot !== 'http://127.0.0.1:8766') {
     http_response_code(404);
     exit;
 }
+// Observe server-side identity before any login guard can redirect or change state.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && optional_param('state', false, PARAM_BOOL)) {
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode([
+        'state' => !isloggedin() ? 'anonymous' : (isguestuser() ? 'guest' : 'authenticated'),
+    ]);
+    exit;
+}
 require_login(null, false);
 if (isguestuser()) {
     http_response_code(403);

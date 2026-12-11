@@ -41,6 +41,9 @@ async function key(page) {
 }
 
 test('anonymous direct HTTP access is denied without disclosure', async ({page}) => {
+    const state = await page.request.get(endpoint + '?state=1');
+    expect(state.ok()).toBe(true);
+    expect(await state.json()).toEqual({state:'anonymous'});
     await denied(page);
 });
 
@@ -51,14 +54,18 @@ test('explicit guest login cannot access protected session fixture', async ({pag
     await expect(guest).toHaveCount(1);
     await expect(guest.locator('#loginguestbtn')).toBeVisible();
     const token = await guest.locator('input[name="logintoken"]').inputValue();
-    await page.request.post('/login/index.php', {form:{username:'guest',password:'guest',logintoken:token}});
-    await page.goto('/');
-    // Confirm actual guest authentication, not merely anonymous denial.
-    const guestId = await page.evaluate(() => Number(window.M?.cfg?.userid || 0));
-    expect(guestId > 0, 'guest account authenticated').toBe(true);
+    expect(Boolean(token), 'guest login token present').toBe(true);
+    const loginResponse = await page.request.post('/login/index.php', {form:{username:'guest',password:'guest',logintoken:token}});
+    expect(loginResponse.ok(), 'guest login HTTP request completed').toBe(true);
+    // Inspect Moodle's session directly, without UI metadata or a further navigation.
+    const state = await page.request.get(endpoint + '?state=1');
+    expect(state.ok()).toBe(true);
+    expect(await state.json(), 'server confirms guest authentication').toEqual({state:'guest'});
     const response = await page.request.get(endpoint, {maxRedirects:0});
     expect(response.status()).toBe(403);
-    expect((await response.text()).includes('"actor":')).toBe(false);
+    const body = await response.text();
+    expect(body.includes('"actor":')).toBe(false);
+    expect(body.includes('"value":')).toBe(false);
 });
 
 test('independent authenticated sessions, logout and rejected session keys', async ({browser}) => {
