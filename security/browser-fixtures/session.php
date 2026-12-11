@@ -42,6 +42,11 @@ if (isguestuser()) {
 }
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
+if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'POST'], true)) {
+    header('Allow: GET, POST');
+    http_response_code(405);
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_sesskey();
     $value = required_param('value', PARAM_ALPHANUMEXT);

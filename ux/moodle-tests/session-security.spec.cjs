@@ -89,9 +89,18 @@ test('independent authenticated sessions, logout and rejected session keys', asy
         for (const form of [{value:'forbidden'},{value:'forbidden',sesskey:'invalid'},{value:'forbidden',sesskey:kb}]) {
             const response = await pa.request.post(endpoint,{form,maxRedirects:0});
             const body = await response.text();
+            expect(await read(pa), 'SECURITY_SESSIONKEY_CHANGED_RECORD').toEqual({actor:'qualitystudent',value:'allowed'});
             expect(body.includes('"actor":'), 'rejected response is not protected JSON').toBe(false);
-            expect(await read(pa)).toEqual({actor:'qualitystudent',value:'allowed'});
             expect(await read(pb)).toEqual({actor:'qualitypeer',value:'initial'});
+        }
+        // Verify method restrictions even when the request carries a valid key.
+        for (const method of ['GET', 'PUT', 'DELETE']) {
+            const response = await pa.request.fetch(endpoint, {
+                method, params: {sesskey:ka,value:'forbidden'}, maxRedirects:0,
+            });
+            expect(await read(pa), 'SECURITY_METHOD_CHANGED_RECORD').toEqual({actor:'qualitystudent',value:'allowed'});
+            expect(await read(pb)).toEqual({actor:'qualitypeer',value:'initial'});
+            if (method !== 'GET') expect(response.status()).toBe(405);
         }
         // Preserve pre-logout state in memory only to test server-side invalidation.
         replay = await browser.newContext({baseURL:base,storageState:await a.storageState()});
@@ -100,10 +109,27 @@ test('independent authenticated sessions, logout and rejected session keys', asy
         await pa.goto('/login/logout.php?sesskey='+encodeURIComponent(ka));
         await denied(pa);
         await denied(oldPage);
+        const stale = await oldPage.request.post(endpoint,{form:{sesskey:ka,value:'forbidden'}});
+        expect((await stale.text()).includes('"actor":')).toBe(false);
+        // A fresh login must see the original value, not the rejected stale write.
+        await login(pa,'qualitystudent','Synthetic-Pilot-Only-123!');
+        expect(await read(pa)).toEqual({actor:'qualitystudent',value:'allowed'});
         expect(await read(pb)).toEqual({actor:'qualitypeer',value:'initial'});
     } finally {
         if (replay) await replay.close();
         await a.close();
         await b.close();
     }
+});
+
+test('request integrity fault probe controls', async ({page}) => {
+    await login(page,'qualitystudent','Synthetic-Pilot-Only-123!');
+    const token = await key(page);
+    const setup = await page.request.post(endpoint,{form:{sesskey:token,value:'baseline'}});
+    expect(setup.ok()).toBe(true);
+    expect(await read(page)).toEqual({actor:'qualitystudent',value:'baseline'});
+    await page.request.post(endpoint,{form:{sesskey:'invalid',value:'forbidden'},maxRedirects:0});
+    expect(await read(page),'SECURITY_SESSIONKEY_CHANGED_RECORD').toEqual({actor:'qualitystudent',value:'baseline'});
+    await page.request.get(endpoint,{params:{sesskey:token,value:'forbidden'}});
+    expect(await read(page),'SECURITY_METHOD_CHANGED_RECORD').toEqual({actor:'qualitystudent',value:'baseline'});
 });

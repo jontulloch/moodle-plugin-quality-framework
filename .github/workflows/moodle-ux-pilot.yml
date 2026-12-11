@@ -62,6 +62,35 @@ jobs:
       - name: Test installed Moodle
         working-directory: ux
         run: npx playwright test --config=moodle.config.cjs
+      - name: Controlled HTTP integrity fault probes
+        shell: bash
+        run: |
+          set -euo pipefail
+          installed=moodle/public/local/qualitytest/session.php
+          tmp=$(mktemp -d)
+          cp "$installed" "$tmp/original.php"
+          trap 'cp "$tmp/original.php" "$installed"; rm -rf "$tmp"' EXIT
+          python3 security/mutate_session_fixture.py "$tmp/original.php" "$installed" missing-key
+          php -l "$installed"
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Missing session key guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_SESSIONKEY_CHANGED_RECORD' "$tmp/probe.log"
+          python3 security/mutate_session_fixture.py "$tmp/original.php" "$installed" wrong-method
+          php -l "$installed"
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Missing request method guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_METHOD_CHANGED_RECORD' "$tmp/probe.log"
+          python3 security/mutate_session_fixture.py "$tmp/original.php" "$installed" late-key
+          php -l "$installed"
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Late session key guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_SESSIONKEY_CHANGED_RECORD' "$tmp/probe.log"
+          cp "$tmp/original.php" "$installed"
+          (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results")
+          echo 'Three isolated HTTP integrity defects detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
       - name: Lighthouse lab diagnostics
         working-directory: ux
         run: node lighthouse-pilot.mjs
@@ -71,7 +100,7 @@ jobs:
       - name: Moodle server diagnostics on failure
         if: failure()
         run: |
-          if [ -f "$RUNNER_TEMP/moodle-server.log" ]; then tail -n 100 "$RUNNER_TEMP/moodle-server.log"; fi
+          if [ -f "$RUNNER_TEMP/moodle-server.log" ]; then tail -n 100 "$RUNNER_TEMP/moodle-server.log" | sed -E 's/(sesskey=)[^&[:space:]]+/\1[redacted]/g'; fi
       - name: Summarise accessibility evidence
         if: always()
         run: python3 ux/accessibility_summary.py
