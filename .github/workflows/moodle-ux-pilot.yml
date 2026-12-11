@@ -44,6 +44,7 @@ jobs:
           php "$cli/cfg.php" --name=guestloginbutton --set=1
           php -r 'define("CLI_SCRIPT", true); require "moodle/config.php"; require_once($CFG->dirroot . "/user/lib.php"); $u=(object)["username"=>"qualitystudent","password"=>"Synthetic-Pilot-Only-123!","firstname"=>"Synthetic","lastname"=>"Student","email"=>"student@example.com","city"=>"London","country"=>"GB","auth"=>"manual","confirmed"=>1,"mnethostid"=>$CFG->mnet_localhost_id,"suspended"=>0,"deleted"=>0]; $id = user_create_user($u, false); $user = $DB->get_record("user", ["id" => $id], "*", MUST_EXIST); update_internal_user_password($user, "Synthetic-Pilot-Only-123!"); $user = $DB->get_record("user", ["id" => $id], "*", MUST_EXIST); if (!validate_internal_user_password($user, "Synthetic-Pilot-Only-123!")) { throw new RuntimeException("Synthetic password verification failed"); } if (!get_complete_user_data("username", "qualitystudent", $CFG->mnet_localhost_id)) { throw new RuntimeException("Synthetic account not found in local Moodle host"); } echo "Local synthetic account verified" . PHP_EOL;'
           cp security/browser-fixtures/session.php moodle/public/local/qualitytest/session.php
+          cp security/browser-fixtures/confidential.php moodle/public/local/qualitytest/confidential.php
           cp security/browser-fixtures/seed.php moodle/public/local/qualitytest/seed.php
           php moodle/public/local/qualitytest/seed.php
           rm moodle/public/local/qualitytest/seed.php
@@ -124,6 +125,29 @@ jobs:
           restart_server
           (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results")
           echo 'Three isolated HTTP integrity defects detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
+          installed=moodle/public/local/qualitytest/confidential.php
+          cp "$installed" "$tmp/original.php"
+          python3 - "$installed" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          text = p.read_text()
+          old = "if ((int) $USER->id !== (int) $user->id) {"
+          assert text.count(old) == 1
+          assert "http://127.0.0.1:8766" in text
+          p.write_text(text.replace(old, "if (false) {", 1))
+          PY
+          php -l "$installed"
+          restart_server
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'confidential file ownership and direct URL boundary' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Missing file ownership guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_FILE_CONTENT_DISCLOSED' "$tmp/probe.log"
+          cp "$tmp/original.php" "$installed"
+          cmp security/browser-fixtures/confidential.php "$installed"
+          restart_server
+          (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'confidential file ownership and direct URL boundary' --reporter=list --output="$tmp/results")
+          echo 'Controlled file ownership defect detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
       - name: Lighthouse lab diagnostics
         working-directory: ux
         run: node lighthouse-pilot.mjs

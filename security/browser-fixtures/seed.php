@@ -44,3 +44,20 @@ $user = (object)[
 $id = user_create_user($user, false);
 $user = $DB->get_record('user', ['id' => $id], '*', MUST_EXIST);
 update_internal_user_password($user, 'Synthetic-Peer-Only-123!');
+
+
+// Actual Moodle-managed files, isolated by user context and synthetic item ID.
+require_once($CFG->libdir . '/filelib.php');
+foreach (['qualitystudent', 'qualitypeer'] as $username) {
+    $owner = $DB->get_record('user', ['username' => $username, 'mnethostid' => $CFG->mnet_localhost_id], '*', MUST_EXIST);
+    $context = \context_user::instance($owner->id);
+    get_file_storage()->create_file_from_string([
+        'contextid' => $context->id,
+        'component' => 'local_qualitytest',
+        'filearea' => 'confidential',
+        'itemid' => 1,
+        'filepath' => '/',
+        'filename' => 'feedback.txt',
+        'userid' => $owner->id,
+    ], 'SYNTHETIC-CONFIDENTIAL-' . $username);
+}

@@ -133,3 +133,60 @@ test('request integrity fault probe controls', async ({page}) => {
     await page.request.get(endpoint,{params:{sesskey:token,value:'forbidden'}});
     expect(await read(page),'SECURITY_METHOD_CHANGED_RECORD').toEqual({actor:'qualitystudent',value:'baseline'});
 });
+
+const download = '/local/qualitytest/confidential.php';
+function fileParams(owner, activity = 1, filename = 'feedback.txt') {
+    return {owner, activity, filename};
+}
+async function ownFile(page, owner) {
+    const response = await page.request.get(download,{params:fileParams(owner)});
+    expect(response.status()).toBe(200);
+    expect((response.headers()['content-disposition'] || '').includes('attachment')).toBe(true);
+    expect(await response.text()).toBe('SYNTHETIC-CONFIDENTIAL-' + owner);
+}
+async function deniedFile(page, owner, options = {}) {
+    const response = await page.request.fetch(download,{
+        method: options.method || 'GET',
+        params:fileParams(owner, options.activity, options.filename),
+        maxRedirects:0,
+    });
+    const body = await response.text();
+    expect(!body.includes('SYNTHETIC-CONFIDENTIAL-'), 'SECURITY_FILE_CONTENT_DISCLOSED').toBe(true);
+    expect(!(response.headers()['content-disposition'] || '').includes('feedback.txt')).toBe(true);
+    expect(options.status ? response.status() === options.status :
+        [302,303,403,404].includes(response.status())).toBe(true);
+}
+test('confidential file ownership and direct URL boundary', async ({browser}) => {
+    const a = await browser.newContext({baseURL:base,storageState:empty});
+    const b = await browser.newContext({baseURL:base,storageState:empty});
+    let replay;
+    try {
+        const pa = await a.newPage();
+        const pb = await b.newPage();
+        await deniedFile(pa,'qualitystudent');
+        await login(pa,'qualitystudent','Synthetic-Pilot-Only-123!');
+        await login(pb,'qualitypeer','Synthetic-Peer-Only-123!');
+        await ownFile(pa,'qualitystudent');
+        await ownFile(pb,'qualitypeer');
+        await deniedFile(pa,'qualitypeer',{status:404});
+        await deniedFile(pb,'qualitystudent',{status:404});
+        await deniedFile(pa,'qualitystudent',{activity:2,status:404});
+        await deniedFile(pa,'qualitystudent',{filename:'missing.txt',status:404});
+        await deniedFile(pa,'qualitystudent',{method:'DELETE',status:405});
+        await deniedFile(pa,'qualitystudent',{method:'POST',status:405});
+        await ownFile(pa,'qualitystudent');
+        await ownFile(pb,'qualitypeer');
+        const token = await key(pa);
+        replay = await browser.newContext({baseURL:base,storageState:await a.storageState()});
+        const old = await replay.newPage();
+        await ownFile(old,'qualitystudent');
+        await pa.goto('/login/logout.php?sesskey='+encodeURIComponent(token));
+        await deniedFile(pa,'qualitystudent');
+        await deniedFile(old,'qualitystudent');
+        await ownFile(pb,'qualitypeer');
+    } finally {
+        if (replay) await replay.close();
+        await a.close();
+        await b.close();
+    }
+});
