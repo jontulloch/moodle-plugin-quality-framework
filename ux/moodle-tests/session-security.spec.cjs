@@ -46,15 +46,16 @@ test('anonymous direct HTTP access is denied without disclosure', async ({page})
 
 test('explicit guest login cannot access protected session fixture', async ({page}) => {
     await page.goto(fixture);
-    const guest = page.locator('form').filter({has:page.locator('input[name="username"][value="guest"]')});
+    const guest = page.locator('#guestlogin');
     // Moodle guest login is a distinct form; use its actual token and action.
     await expect(guest).toHaveCount(1);
+    await expect(guest.locator('#loginguestbtn')).toBeVisible();
     const token = await guest.locator('input[name="logintoken"]').inputValue();
     await page.request.post('/login/index.php', {form:{username:'guest',password:'guest',logintoken:token}});
     await page.goto('/');
     // Confirm actual guest authentication, not merely anonymous denial.
-    const logged = await page.evaluate(() => Boolean(window.M?.cfg?.userid));
-    expect(logged, 'guest account authenticated').toBe(true);
+    const guestId = await page.evaluate(() => Number(window.M?.cfg?.userid || 0));
+    expect(guestId > 0, 'guest account authenticated').toBe(true);
     const response = await page.request.get(endpoint, {maxRedirects:0});
     expect(response.status()).toBe(403);
     expect((await response.text()).includes('"actor":')).toBe(false);
