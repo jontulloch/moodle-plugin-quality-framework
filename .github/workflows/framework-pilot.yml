@@ -1,9 +1,6 @@
 name: Framework pilot
 on:
-  pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 concurrency:
@@ -16,6 +13,7 @@ jobs:
       component: local_qualitytest
       plugin_path: fixtures/local_qualitytest
       require_phpunit: true
+      require_behat: true
       pilot_negative: true
   dependencies:
     uses: ./.github/workflows/dependency-audit.yml

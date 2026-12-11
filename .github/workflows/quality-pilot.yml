@@ -1,0 +1,85 @@
+name: Consolidated quality pilot
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: quality-pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  technical:
+    uses: ./.github/workflows/framework-pilot.yml
+  standalone:
+    uses: ./.github/workflows/ux-pilot.yml
+  installed:
+    uses: ./.github/workflows/moodle-ux-pilot.yml
+  security:
+    uses: ./.github/workflows/security-pilot.yml
+  upstream-monitor:
+    uses: ./.github/workflows/upstream-monitor.yml
+  report:
+    permissions:
+      contents: read
+      actions: read
+    if: always()
+    needs: [technical, standalone, installed, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Download evidence from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p consolidated
+          for artifact in security-pilot-evidence ux-pilot-evidence moodle-ux-html-report behat-evidence-8.3-mariadb behat-evidence-8.3-pgsql behat-evidence-8.4-mariadb behat-evidence-8.4-pgsql; do
+            mkdir -p "consolidated/$artifact"
+            gh run download "$GITHUB_RUN_ID" --name "$artifact" --dir "consolidated/$artifact" || echo "Evidence unavailable: $artifact"
+          done
+      - name: Verify accessibility evidence logic
+        run: python3 -m unittest discover -s ux -p 'test_*.py'
+      - name: Enforce Moodle security pilot evidence
+        if: always()
+        env:
+          SECURITY_RESULT: ${{ needs.security.result }}
+        run: python3 security/moodle_evidence_gate.py consolidated "$SECURITY_RESULT"
+      - name: Generate consolidated assessment
+        if: always()
+        env:
+          QUALITY_SUBJECT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SECURITY: ${{ needs.security.result }}
+          TECHNICAL: ${{ needs.technical.result }}
+          STANDALONE: ${{ needs.standalone.result }}
+          INSTALLED: ${{ needs.installed.result }}
+        run: python3 ux/consolidate.py consolidated
+      - name: Enforce accessibility evidence gates
+        if: always()
+        env:
+          BEHAT_RESULT: ${{ needs.technical.result }}
+          INSTALLED_RESULT: ${{ needs.installed.result }}
+        run: python3 ux/accessibility_gate.py consolidated "$BEHAT_RESULT" "$INSTALLED_RESULT"
+      - name: Prepare historical calibration sample
+        if: success() && github.event_name != 'pull_request'
+        run: python3 security/calibration.py sample calibration-sample consolidated
+      - name: Retain historical calibration sample
+        if: success() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: scanner-calibration-sample
+          path: calibration-sample/sample.json
+          retention-days: 90
+          if-no-files-found: error
+      - name: Upload consolidated report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: consolidated-quality-report
+          path: consolidated/
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,3 @@
+# Approved visual baselines
+
+No screenshot has been approved yet. The pilot emits candidates in results/visual. Review each PNG in the CI artifact, then commit the approved images here as feedback-320.png, feedback-390.png, feedback-768.png and feedback-1280.png. Never copy candidates automatically during normal CI. Missing images are Untested, not Pass. Once approved, comparisons reject dimension changes or more than 0.5% changed pixels (pixelmatch threshold 0.1). This threshold is provisional and must be calibrated. Record the Moodle commit, browser version, viewport, OS and approval in the PR. Baselines cover only the synthetic plugin region, not whole Moodle or RemUI.

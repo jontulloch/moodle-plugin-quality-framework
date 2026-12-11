@@ -1,0 +1,49 @@
+{
+  "controls": {
+    "index.php": [
+      "web-bootstrap-candidate"
+    ],
+    "ajax.php": [
+      "web-bootstrap-candidate"
+    ],
+    "cli/run.php": [
+      "cli-candidate"
+    ],
+    "db/services.php": [
+      "external-service-registration"
+    ],
+    "db/tasks.php": [
+      "scheduled-task-registration"
+    ],
+    "db/events.php": [
+      "event-observer-registration"
+    ],
+    "db/hooks.php": [
+      "hook-registration"
+    ],
+    "classes/external/example.php": [
+      "external-function-candidate"
+    ],
+    "classes/task/example.php": [
+      "task-class-candidate"
+    ],
+    "settings.php": [
+      "admin-settings"
+    ],
+    "lib.php": [
+      "callback-library",
+      "file-callback-candidate"
+    ],
+    "helper.php": [
+      "unclassified-root-php"
+    ]
+  },
+  "normal": {
+    "index.php": [
+      "web-bootstrap-candidate"
+    ],
+    "interaction.php": [
+      "web-bootstrap-candidate"
+    ]
+  }
+}

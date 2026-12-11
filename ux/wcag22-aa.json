@@ -1,0 +1,336 @@
+{
+  "standard": "WCAG 2.2",
+  "source": "https://www.w3.org/TR/WCAG22/",
+  "criteria": [
+    {
+      "id": "1.1.1",
+      "level": "A",
+      "title": "Non-text content",
+      "review": "Check the purpose and accuracy of text alternatives."
+    },
+    {
+      "id": "1.2.1",
+      "level": "A",
+      "title": "Prerecorded audio-only and video-only",
+      "review": "Review equivalent alternatives for media without sound or without pictures."
+    },
+    {
+      "id": "1.2.2",
+      "level": "A",
+      "title": "Prerecorded captions",
+      "review": "Review caption accuracy and timing."
+    },
+    {
+      "id": "1.2.3",
+      "level": "A",
+      "title": "Prerecorded audio description or media alternative",
+      "review": "Check alternatives for significant visual information."
+    },
+    {
+      "id": "1.2.4",
+      "level": "AA",
+      "title": "Live captions",
+      "review": "Check captions for live synchronised media."
+    },
+    {
+      "id": "1.2.5",
+      "level": "AA",
+      "title": "Prerecorded audio description",
+      "review": "Check descriptions of essential visual information."
+    },
+    {
+      "id": "1.3.1",
+      "level": "A",
+      "title": "Information and relationships",
+      "review": "Check headings, labels, tables and semantic relationships."
+    },
+    {
+      "id": "1.3.2",
+      "level": "A",
+      "title": "Meaningful sequence",
+      "review": "Read content in programmatic order."
+    },
+    {
+      "id": "1.3.3",
+      "level": "A",
+      "title": "Sensory characteristics",
+      "review": "Check that instructions do not depend on shape, position or sound alone."
+    },
+    {
+      "id": "1.3.4",
+      "level": "AA",
+      "title": "Orientation",
+      "review": "Test portrait and landscape without unnecessary restrictions."
+    },
+    {
+      "id": "1.3.5",
+      "level": "AA",
+      "title": "Identify input purpose",
+      "review": "Review applicable personal-information fields and their programmatic purposes."
+    },
+    {
+      "id": "1.4.1",
+      "level": "A",
+      "title": "Use of colour",
+      "review": "Check that meaning is not conveyed by colour alone."
+    },
+    {
+      "id": "1.4.2",
+      "level": "A",
+      "title": "Audio control",
+      "review": "Review controls for automatically playing audio."
+    },
+    {
+      "id": "1.4.3",
+      "level": "AA",
+      "title": "Minimum contrast",
+      "review": "Measure text contrast in relevant states."
+    },
+    {
+      "id": "1.4.4",
+      "level": "AA",
+      "title": "Resize text",
+      "review": "Test actual browser text enlargement to 200 percent."
+    },
+    {
+      "id": "1.4.5",
+      "level": "AA",
+      "title": "Images of text",
+      "review": "Review whether real text can replace pictures of text."
+    },
+    {
+      "id": "1.4.10",
+      "level": "AA",
+      "title": "Reflow",
+      "review": "Check full pages and tasks at applicable narrow viewport or zoom conditions."
+    },
+    {
+      "id": "1.4.11",
+      "level": "AA",
+      "title": "Non-text contrast",
+      "review": "Measure contrast of meaningful graphics and control states."
+    },
+    {
+      "id": "1.4.12",
+      "level": "AA",
+      "title": "Text spacing",
+      "review": "Check all content and functions under specified spacing overrides."
+    },
+    {
+      "id": "1.4.13",
+      "level": "AA",
+      "title": "Content on hover or focus",
+      "review": "Check dismissibility, hoverability and persistence of additional content."
+    },
+    {
+      "id": "2.1.1",
+      "level": "A",
+      "title": "Keyboard",
+      "review": "Complete all relevant tasks without a pointer."
+    },
+    {
+      "id": "2.1.2",
+      "level": "A",
+      "title": "No keyboard trap",
+      "review": "Verify that users can leave each interactive component."
+    },
+    {
+      "id": "2.1.4",
+      "level": "A",
+      "title": "Character key shortcuts",
+      "review": "Review single-character shortcuts and their controls."
+    },
+    {
+      "id": "2.2.1",
+      "level": "A",
+      "title": "Timing adjustable",
+      "review": "Check applicable time limits and extension mechanisms."
+    },
+    {
+      "id": "2.2.2",
+      "level": "A",
+      "title": "Pause, stop, hide",
+      "review": "Review moving, blinking, scrolling and auto-updating content."
+    },
+    {
+      "id": "2.3.1",
+      "level": "A",
+      "title": "Three flashes or below threshold",
+      "review": "Check content for unsafe flashing."
+    },
+    {
+      "id": "2.4.1",
+      "level": "A",
+      "title": "Bypass blocks",
+      "review": "Check ways to bypass repeated content."
+    },
+    {
+      "id": "2.4.2",
+      "level": "A",
+      "title": "Page titled",
+      "review": "Review descriptive titles for each page."
+    },
+    {
+      "id": "2.4.3",
+      "level": "A",
+      "title": "Focus order",
+      "review": "Follow keyboard order through all relevant states."
+    },
+    {
+      "id": "2.4.4",
+      "level": "A",
+      "title": "Link purpose in context",
+      "review": "Review whether link destinations or actions are understandable."
+    },
+    {
+      "id": "2.4.5",
+      "level": "AA",
+      "title": "Multiple ways",
+      "review": "Review applicable alternative routes to pages."
+    },
+    {
+      "id": "2.4.6",
+      "level": "AA",
+      "title": "Headings and labels",
+      "review": "Check descriptive headings and labels."
+    },
+    {
+      "id": "2.4.7",
+      "level": "AA",
+      "title": "Focus visible",
+      "review": "Inspect keyboard focus indicators visually."
+    },
+    {
+      "id": "2.4.11",
+      "level": "AA",
+      "title": "Focus not obscured (minimum)",
+      "review": "Check focused components are not entirely hidden by author content."
+    },
+    {
+      "id": "2.5.1",
+      "level": "A",
+      "title": "Pointer gestures",
+      "review": "Review alternatives to path-based or multipoint gestures."
+    },
+    {
+      "id": "2.5.2",
+      "level": "A",
+      "title": "Pointer cancellation",
+      "review": "Check cancellation or undo of applicable pointer actions."
+    },
+    {
+      "id": "2.5.3",
+      "level": "A",
+      "title": "Label in name",
+      "review": "Compare visible labels with accessible names."
+    },
+    {
+      "id": "2.5.4",
+      "level": "A",
+      "title": "Motion actuation",
+      "review": "Check alternatives and disabling options for motion-triggered features."
+    },
+    {
+      "id": "2.5.7",
+      "level": "AA",
+      "title": "Dragging movements",
+      "review": "Check single-pointer alternatives to dragging where required."
+    },
+    {
+      "id": "2.5.8",
+      "level": "AA",
+      "title": "Target size (minimum)",
+      "review": "Measure targets and evaluate permitted exceptions."
+    },
+    {
+      "id": "3.1.1",
+      "level": "A",
+      "title": "Language of page",
+      "review": "Verify declared primary language."
+    },
+    {
+      "id": "3.1.2",
+      "level": "AA",
+      "title": "Language of parts",
+      "review": "Review language changes in content."
+    },
+    {
+      "id": "3.2.1",
+      "level": "A",
+      "title": "On focus",
+      "review": "Check that focus alone does not unexpectedly change context."
+    },
+    {
+      "id": "3.2.2",
+      "level": "A",
+      "title": "On input",
+      "review": "Check predictable behaviour when changing inputs."
+    },
+    {
+      "id": "3.2.3",
+      "level": "AA",
+      "title": "Consistent navigation",
+      "review": "Compare repeated navigation across pages."
+    },
+    {
+      "id": "3.2.4",
+      "level": "AA",
+      "title": "Consistent identification",
+      "review": "Compare controls with the same function."
+    },
+    {
+      "id": "3.2.6",
+      "level": "A",
+      "title": "Consistent help",
+      "review": "Review ordering of repeated help mechanisms."
+    },
+    {
+      "id": "3.3.1",
+      "level": "A",
+      "title": "Error identification",
+      "review": "Check that errors are clearly identified and described."
+    },
+    {
+      "id": "3.3.2",
+      "level": "A",
+      "title": "Labels or instructions",
+      "review": "Check instructions and labels for input."
+    },
+    {
+      "id": "3.3.3",
+      "level": "AA",
+      "title": "Error suggestion",
+      "review": "Review useful correction suggestions when applicable."
+    },
+    {
+      "id": "3.3.4",
+      "level": "AA",
+      "title": "Error prevention (legal, financial, data)",
+      "review": "Check safeguards for covered consequential submissions."
+    },
+    {
+      "id": "3.3.7",
+      "level": "A",
+      "title": "Redundant entry",
+      "review": "Check unnecessary repeated input within a process."
+    },
+    {
+      "id": "3.3.8",
+      "level": "AA",
+      "title": "Accessible authentication (minimum)",
+      "review": "Review cognitive demands and permitted alternatives in authentication."
+    },
+    {
+      "id": "4.1.2",
+      "level": "A",
+      "title": "Name, role, value",
+      "review": "Review control semantics and state changes with assistive technology."
+    },
+    {
+      "id": "4.1.3",
+      "level": "AA",
+      "title": "Status messages",
+      "review": "Check that relevant updates are announced without moving focus."
+    }
+  ]
+}

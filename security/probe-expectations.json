@@ -1,0 +1,52 @@
+{
+  "probes.php": [
+    "php-dynamic-eval",
+    "php-shell-execution",
+    "php-unsafe-deserialisation"
+  ],
+  "probes.js": [
+    "javascript-dynamic-eval",
+    "javascript-html-assignment"
+  ],
+  "sql-xss.php": [
+    "moodle-dml-raw-input",
+    "moodle-raw-echo"
+  ],
+  "dom-xss.js": [
+    "javascript-url-html-insertion"
+  ],
+  "file-redirect.php": [
+    "moodle-request-file-read",
+    "moodle-request-file-mutation",
+    "moodle-request-redirect"
+  ],
+  "crypto-data.php": [
+    "php-legacy-hash-review",
+    "php-predictable-random-review",
+    "php-disabled-tls-verification",
+    "php-ecb-encryption-review",
+    "moodle-credential-logging",
+    "moodle-password-plaintext-storage"
+  ],
+  "extended.php": [
+    "php-dynamic-eval",
+    "php-shell-execution",
+    "php-unsafe-deserialisation",
+    "moodle-dml-raw-input",
+    "moodle-raw-echo",
+    "moodle-request-file-read",
+    "moodle-request-file-mutation",
+    "moodle-request-redirect",
+    "php-legacy-hash-review",
+    "php-predictable-random-review",
+    "php-disabled-tls-verification",
+    "php-ecb-encryption-review",
+    "moodle-credential-logging",
+    "moodle-password-plaintext-storage"
+  ],
+  "extended.js": [
+    "javascript-dynamic-eval",
+    "javascript-html-assignment",
+    "javascript-url-html-insertion"
+  ]
+}

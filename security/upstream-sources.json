@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "reviewedDate": "2026-12-08",
+  "sources": [
+    {
+      "id": "semgrep-community",
+      "repository": "semgrep/semgrep-rules",
+      "branch": "develop",
+      "observedRevision": "8eb1ac1eaf0926a8b0434a68552f74edcda40db4",
+      "license": "Semgrep Rules License v1.0",
+      "licenseUrl": "https://semgrep.dev/legal/rules-license/",
+      "mode": "metadata-only",
+      "reason": "Internal use only; no public redistribution or service use.",
+      "monitorBaseline": {
+        "defaultBranch": "develop",
+        "archived": false,
+        "spdx": "NOASSERTION",
+        "license": {
+          "path": "LICENSE",
+          "sha": "cd16fded1a1e713f65d43654bb64d0c47c997fbf"
+        }
+      }
+    },
+    {
+      "id": "opengrep-rules",
+      "repository": "opengrep/opengrep-rules",
+      "branch": "main",
+      "observedRevision": "f1d2b562b414783763fd02a6ed2736eaed622efa",
+      "license": "LGPL-2.1 with Commons Clause",
+      "licenseUrl": "https://github.com/opengrep/opengrep-rules/blob/main/LICENSE",
+      "mode": "excluded",
+      "reason": "Archived; restricted commercial use.",
+      "monitorBaseline": {
+        "defaultBranch": "main",
+        "archived": true,
+        "spdx": "NOASSERTION",
+        "license": {
+          "path": "LICENSE",
+          "sha": "14dc405fed698e4872c8ac8b07e18b57feec9082"
+        }
+      }
+    },
+    {
+      "id": "owasp-asvs",
+      "repository": "OWASP/ASVS",
+      "branch": "master",
+      "observedRevision": "55c2dab2cbfc9b80c8e838c114febf3b9dea733d",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "https://github.com/OWASP/ASVS/blob/master/LICENSE.md",
+      "mode": "metadata-only",
+      "reason": "Reference standard, not executable rules; retain attribution and share-alike.",
+      "monitorBaseline": {
+        "defaultBranch": "master",
+        "archived": false,
+        "spdx": "CC-BY-SA-4.0",
+        "license": {
+          "path": "LICENSE.md",
+          "sha": "2d58298e6eda10e7204abb52722efbc840db2390"
+        }
+      }
+    },
+    {
+      "id": "mitre-cwe",
+      "url": "https://cwe.mitre.org/",
+      "license": "MITRE CWE Terms of Use",
+      "licenseUrl": "https://cwe.mitre.org/about/termsofuse.html",
+      "mode": "reference-only",
+      "reason": "Classification; copies require copyright and terms."
+    },
+    {
+      "id": "semsec",
+      "repository": "RobustaStudio/semsec",
+      "branch": "main",
+      "observedRevision": "521800cb452e84070ddb4b24ebb9f7d99867c091",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/RobustaStudio/semsec/blob/521800cb452e84070ddb4b24ebb9f7d99867c091/LICENSE",
+      "mode": "candidate-only",
+      "reason": "Single rule evaluation only; authorship and upstream dataset provenance not independently verified.",
+      "candidate": {
+        "revision": "521800cb452e84070ddb4b24ebb9f7d99867c091",
+        "licensePath": "LICENSE",
+        "licenseBlob": "172ec1448e7312591cff1f3e875b13b6b3cc2fa3",
+        "rulePath": "php-web-taint.yaml",
+        "ruleBlob": "4cb988897760ff0056562a3cf300abeaf4c0d738",
+        "ruleId": "robusta-php-extract-superglobal"
+      },
+      "monitorBaseline": {
+        "defaultBranch": "main",
+        "archived": false,
+        "spdx": "MIT",
+        "license": {
+          "path": "LICENSE",
+          "sha": "172ec1448e7312591cff1f3e875b13b6b3cc2fa3"
+        }
+      }
+    }
+  ]
+}

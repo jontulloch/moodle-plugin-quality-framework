@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "maxMedianConsolidatedWallMs": 15000,
+  "maxConsolidatedToStandaloneRatio": 1.25,
+  "policy": "Advisory timing warnings only; full evidence parity is mandatory. Recalibrate after representative runs."
+}

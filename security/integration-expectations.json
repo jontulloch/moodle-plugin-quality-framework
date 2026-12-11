@@ -1,0 +1,82 @@
+{
+  "controls": {
+    "db/services.php": [
+      "ajax-enabled-literal",
+      "login-not-required-literal-review",
+      "service-field-ajax",
+      "service-field-capabilities",
+      "service-field-classname",
+      "service-field-loginrequired",
+      "service-field-methodname",
+      "service-field-services",
+      "service-field-type",
+      "service-registration-file",
+      "write-service-literal"
+    ],
+    "classes/external/read.php": [
+      "external-api-type-signal",
+      "external-execute-declaration",
+      "external-function-file",
+      "external-parameter-definition",
+      "external-require_capability-signal",
+      "external-return-definition",
+      "external-validate_context-signal",
+      "external-validate_parameters-signal"
+    ],
+    "classes/external/missing.php": [
+      "external-execute-declaration",
+      "external-function-file"
+    ],
+    "externallib.php": [
+      "external-api-type-signal",
+      "external-function-file",
+      "external-parameter-definition",
+      "external-return-definition"
+    ],
+    "moodle-http.php": [
+      "dynamic-http-target-review",
+      "http-client-construction-review",
+      "http-method-candidate"
+    ],
+    "literal-http.php": [
+      "http-client-construction-review",
+      "http-method-candidate"
+    ],
+    "native.php": [
+      "native-network-call-review"
+    ],
+    "credentials.php": [
+      "http-credential-option-review",
+      "http-redirect-protocol-option-review"
+    ],
+    "stream.php": [
+      "dynamic-stream-target-review",
+      "literal-http-stream-review"
+    ],
+    "parsers.php": [
+      "external-data-parser-candidate"
+    ],
+    "ai.php": [
+      "ai-client-name-review"
+    ],
+    "diagnostic.php": [
+      "diagnostic-disclosure-review"
+    ],
+    "comment.php": [],
+    "unrelated.php": [],
+    "classes/worker.php": [
+      "dynamic-http-target-review",
+      "http-method-candidate"
+    ]
+  },
+  "normal": {
+    "classes/privacy/provider.php": [],
+    "index.php": [],
+    "interaction.php": [],
+    "lang/en/local_qualitytest.php": [],
+    "version.php": []
+  },
+  "excludedControls": [
+    "tests/ignored.php"
+  ]
+}

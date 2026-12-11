@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 1,
+  "subjectCommit": "",
+  "pluginVersion": "",
+  "reviewer": "",
+  "reviewerRole": "",
+  "date": "",
+  "scope": "",
+  "environment": "",
+  "criteria": {
+    "1.1.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.2.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.2.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.2.3": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.2.4": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.2.5": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.3.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.3.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.3.3": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.3.4": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.3.5": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.3": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.4": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.5": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.10": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.11": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.12": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "1.4.13": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.1.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.1.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.1.4": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.2.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.2.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.3.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.4.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.4.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.4.3": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.4.4": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.4.5": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.4.6": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.4.7": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.4.11": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.5.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.5.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.5.3": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.5.4": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.5.7": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "2.5.8": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.1.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.1.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.2.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.2.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.2.3": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.2.4": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.2.6": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.3.1": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.3.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.3.3": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.3.4": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.3.7": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "3.3.8": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "4.1.2": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    },
+    "4.1.3": {
+      "status": "Untested",
+      "notes": "",
+      "evidence": ""
+    }
+  },
+  "issues": []
+}

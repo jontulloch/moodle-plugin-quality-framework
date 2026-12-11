@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "requireApprovedBaselines": false,
+  "requireManualCompletion": false,
+  "blockFullPageFindings": false,
+  "requireBehat": true,
+  "requiredStates": [
+    "all",
+    "action",
+    "strength"
+  ],
+  "requiredInteractionIds": [
+    "keyboard-disclosure",
+    "dialogue-focus",
+    "form-status",
+    "semantics",
+    "focus-exposed-320",
+    "focus-exposed-1280",
+    "probe-keyboard-trap",
+    "probe-obscured-focus",
+    "probe-missing-status"
+  ],
+  "requiredVisualIds": [
+    "text-enlargement",
+    "reflow-320",
+    "text-spacing",
+    "forced-colours",
+    "reduced-motion",
+    "focus-appearance",
+    "target-size",
+    "probe-reflow",
+    "probe-clipping",
+    "probe-target-size",
+    "probe-offscreen"
+  ],
+  "requiredAxeProbes": [
+    "unnamed-button",
+    "missing-image-alternative",
+    "low-contrast"
+  ]
+}

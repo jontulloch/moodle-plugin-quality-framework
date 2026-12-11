@@ -1,0 +1,617 @@
+{
+  "rules": [
+    {
+      "id": "php-dynamic-eval",
+      "languages": [
+        "php"
+      ],
+      "pattern": "eval($EXPR)",
+      "message": "Avoid evaluating dynamically supplied PHP code.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-95",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-shell-execution",
+      "languages": [
+        "php"
+      ],
+      "pattern": "shell_exec($CMD)",
+      "message": "Shell execution requires explicit security review; prefer a non-shell API.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-78",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-unsafe-deserialisation",
+      "languages": [
+        "php"
+      ],
+      "pattern": "unserialize($DATA, ...)",
+      "message": "Review deserialisation of data; prefer a structured format such as JSON.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-502",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "javascript-dynamic-eval",
+      "languages": [
+        "javascript"
+      ],
+      "pattern": "eval($EXPR)",
+      "message": "Avoid dynamic JavaScript evaluation.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-95",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "javascript-html-assignment",
+      "languages": [
+        "javascript"
+      ],
+      "pattern": "$NODE.innerHTML = $VALUE",
+      "message": "Review HTML assignment for safe rendering and trust boundaries.",
+      "severity": "WARNING",
+      "metadata": {
+        "cwe": "CWE-79",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-dml-raw-input",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "$DB->get_records_sql($SQL, ...)"
+            },
+            {
+              "focus-metavariable": "$SQL"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "$DB->get_record_sql($SQL, ...)"
+            },
+            {
+              "focus-metavariable": "$SQL"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "$DB->execute($SQL, ...)"
+            },
+            {
+              "focus-metavariable": "$SQL"
+            }
+          ]
+        }
+      ],
+      "pattern-sanitizers": [],
+      "message": "Untrusted request data reaches a Moodle SQL argument; use bound parameters.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-89",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-raw-echo",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "pattern": "echo $VALUE;"
+        }
+      ],
+      "pattern-sanitizers": [
+        {
+          "pattern": "s(...)",
+          "exact": true
+        },
+        {
+          "pattern": "htmlspecialchars(...)",
+          "exact": true
+        }
+      ],
+      "message": "Raw request data reaches HTML output; use context-appropriate escaping.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-79",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "javascript-url-html-insertion",
+      "languages": [
+        "javascript"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "location.search"
+        },
+        {
+          "pattern": "window.location.search"
+        },
+        {
+          "pattern": "location.hash"
+        },
+        {
+          "pattern": "window.location.hash"
+        },
+        {
+          "pattern": "document.cookie"
+        },
+        {
+          "pattern": "localStorage.getItem(...)"
+        },
+        {
+          "pattern": "sessionStorage.getItem(...)"
+        },
+        {
+          "pattern": "window.localStorage.getItem(...)"
+        },
+        {
+          "pattern": "window.sessionStorage.getItem(...)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "$NODE.insertAdjacentHTML($POSITION, $VALUE)"
+            },
+            {
+              "focus-metavariable": "$VALUE"
+            }
+          ]
+        }
+      ],
+      "pattern-sanitizers": [],
+      "message": "URL, cookie or browser-storage data reaches HTML insertion; prefer text rendering.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-79",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-request-file-read",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "file_get_contents($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "readfile($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "fopen($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        }
+      ],
+      "message": "Raw request data reaches a filesystem read path. Resolve authorised files through Moodle File API or validate a confined path.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-22",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-request-file-mutation",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "file_put_contents($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "unlink($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "mkdir($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        }
+      ],
+      "message": "Raw request data reaches a filesystem mutation path. Review authorised storage and path confinement.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-22",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-request-redirect",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW)"
+        },
+        {
+          "pattern": "$_GET[$KEY]"
+        },
+        {
+          "pattern": "$_POST[$KEY]"
+        },
+        {
+          "pattern": "$_REQUEST[$KEY]"
+        },
+        {
+          "pattern": "$_COOKIE[$KEY]"
+        },
+        {
+          "pattern": "required_param(..., PARAM_RAW_TRIMMED)"
+        },
+        {
+          "pattern": "optional_param(..., PARAM_RAW_TRIMMED)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "redirect($TARGET, ...)"
+            },
+            {
+              "focus-metavariable": "$TARGET"
+            }
+          ]
+        }
+      ],
+      "message": "Raw request data reaches a redirect destination. Use a fixed local route or an explicitly validated destination.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-601",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-legacy-hash-review",
+      "languages": [
+        "php"
+      ],
+      "pattern-either": [
+        {
+          "pattern": "md5(...)"
+        },
+        {
+          "pattern": "sha1(...)"
+        },
+        {
+          "pattern": "hash('md5', ...)"
+        },
+        {
+          "pattern": "hash('sha1', ...)"
+        }
+      ],
+      "message": "Review legacy hash use. Do not use MD5 or SHA-1 for password storage, signatures or other security-sensitive purposes; non-security checksums may be legitimate.",
+      "severity": "WARNING",
+      "metadata": {
+        "cwe": "CWE-328",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-predictable-random-review",
+      "languages": [
+        "php"
+      ],
+      "pattern-either": [
+        {
+          "pattern": "rand(...)"
+        },
+        {
+          "pattern": "mt_rand(...)"
+        }
+      ],
+      "message": "Review use of non-cryptographic randomness; use random_bytes or random_int for security-sensitive values.",
+      "severity": "WARNING",
+      "metadata": {
+        "cwe": "CWE-338",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-disabled-tls-verification",
+      "languages": [
+        "php"
+      ],
+      "pattern-either": [
+        {
+          "pattern": "curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, false)"
+        },
+        {
+          "pattern": "curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, 0)"
+        },
+        {
+          "pattern": "curl_setopt($HANDLE, CURLOPT_SSL_VERIFYHOST, 0)"
+        }
+      ],
+      "message": "TLS peer or hostname verification explicitly disabled. Preserve certificate and hostname validation.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-295",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "php-ecb-encryption-review",
+      "languages": [
+        "php"
+      ],
+      "pattern-either": [
+        {
+          "pattern": "openssl_encrypt($DATA, 'aes-128-ecb', ...)"
+        },
+        {
+          "pattern": "openssl_encrypt($DATA, 'aes-256-ecb', ...)"
+        },
+        {
+          "pattern": "openssl_encrypt($DATA, 'des-ecb', ...)"
+        }
+      ],
+      "message": "Review obsolete or ECB encryption mode; use authenticated encryption appropriate to the threat model.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-327",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-credential-logging",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param('password', ...)"
+        },
+        {
+          "pattern": "optional_param('password', ...)"
+        },
+        {
+          "pattern": "required_param('token', ...)"
+        },
+        {
+          "pattern": "optional_param('token', ...)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "error_log($VALUE, ...)"
+            },
+            {
+              "focus-metavariable": "$VALUE"
+            }
+          ]
+        },
+        {
+          "patterns": [
+            {
+              "pattern": "debugging($VALUE, ...)"
+            },
+            {
+              "focus-metavariable": "$VALUE"
+            }
+          ]
+        }
+      ],
+      "message": "Request credential data reaches a diagnostic logging operation. Log non-sensitive events instead.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-532",
+        "confidence": "MEDIUM"
+      }
+    },
+    {
+      "id": "moodle-password-plaintext-storage",
+      "languages": [
+        "php"
+      ],
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "required_param('password', ...)"
+        },
+        {
+          "pattern": "optional_param('password', ...)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "patterns": [
+            {
+              "pattern": "set_config($NAME, $VALUE, ...)"
+            },
+            {
+              "focus-metavariable": "$VALUE"
+            }
+          ]
+        }
+      ],
+      "message": "Raw password request data reaches persistent configuration storage. Review credential handling and avoid persisting user passwords.",
+      "severity": "ERROR",
+      "metadata": {
+        "cwe": "CWE-256",
+        "confidence": "MEDIUM"
+      }
+    }
+  ]
+}

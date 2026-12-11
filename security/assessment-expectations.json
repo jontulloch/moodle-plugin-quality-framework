@@ -1,0 +1,76 @@
+{
+  "controls": {
+    "submission.php": [
+      "attempt-property",
+      "submission-api",
+      "submission-table"
+    ],
+    "grades.php": [
+      "grade-api",
+      "grade-table"
+    ],
+    "grade-mutation.php": [
+      "direct-assessment-table-mutation-review",
+      "grade-mutation-api",
+      "grade-table"
+    ],
+    "feedback.php": [
+      "feedback-file-delivery-review",
+      "feedback-table",
+      "file-access-api"
+    ],
+    "anonymous.php": [
+      "anonymity-property",
+      "anonymous-mapping-api",
+      "anonymous-mapping-table"
+    ],
+    "identity.php": [
+      "identity-output-review",
+      "user-identity-property"
+    ],
+    "workflow.php": [
+      "visibility-api",
+      "workflow-property"
+    ],
+    "extension.php": [
+      "assignment-user-flags-api",
+      "extension-api",
+      "extension-property"
+    ],
+    "deadline.php": [
+      "assignment-user-flags-table",
+      "deadline-property",
+      "direct-assessment-table-mutation-review"
+    ],
+    "rubric.php": [
+      "grading-definition-api",
+      "grading-definition-table"
+    ],
+    "capability.php": [
+      "assessment-capability-signal"
+    ],
+    "audit.php": [
+      "event-trigger-candidate"
+    ],
+    "classes/worker.php": [
+      "direct-assessment-table-mutation-review",
+      "feedback-table"
+    ],
+    "comment.php": [],
+    "unrelated.php": [],
+    "ownership.php": [
+      "attempt-property",
+      "user-identity-property"
+    ]
+  },
+  "normal": {
+    "classes/privacy/provider.php": [],
+    "index.php": [],
+    "interaction.php": [],
+    "lang/en/local_qualitytest.php": [],
+    "version.php": []
+  },
+  "excludedControls": [
+    "tests/ignored.php"
+  ]
+}

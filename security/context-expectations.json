@@ -1,0 +1,237 @@
+{
+  "controls": {
+    "course.php": {
+      "contexts": [
+        "context_course"
+      ],
+      "requestIdentifiers": [
+        "courseid"
+      ],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [
+        "context_course"
+      ],
+      "reviewFlags": []
+    },
+    "module.php": {
+      "contexts": [
+        "context_module"
+      ],
+      "requestIdentifiers": [
+        "cmid"
+      ],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [
+        "context_module"
+      ],
+      "reviewFlags": []
+    },
+    "broad.php": {
+      "contexts": [
+        "context_system"
+      ],
+      "requestIdentifiers": [
+        "courseid"
+      ],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [
+        "context_system"
+      ],
+      "reviewFlags": [
+        "system-scope-with-request-identifier"
+      ]
+    },
+    "missing.php": {
+      "contexts": [],
+      "requestIdentifiers": [
+        "courseid"
+      ],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": [
+        "identifier-without-context-signal"
+      ]
+    },
+    "group.php": {
+      "contexts": [
+        "context_module"
+      ],
+      "requestIdentifiers": [
+        "groupid"
+      ],
+      "groupApis": [
+        "groups_is_member"
+      ],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": []
+    },
+    "groupmissing.php": {
+      "contexts": [
+        "context_module"
+      ],
+      "requestIdentifiers": [
+        "groupid"
+      ],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": [
+        "group-identifier-without-group-api"
+      ]
+    },
+    "owner.php": {
+      "contexts": [
+        "context_user"
+      ],
+      "requestIdentifiers": [
+        "userid"
+      ],
+      "groupApis": [],
+      "currentUserReferences": 1,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": []
+    },
+    "ownermissing.php": {
+      "contexts": [
+        "context_user"
+      ],
+      "requestIdentifiers": [
+        "userid"
+      ],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": [
+        "user-identifier-without-current-user-signal"
+      ]
+    },
+    "ambiguous.php": {
+      "contexts": [
+        "context_course",
+        "context_module"
+      ],
+      "requestIdentifiers": [],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [
+        "unresolved"
+      ],
+      "reviewFlags": [
+        "unresolved-capability-context"
+      ]
+    },
+    "inline.php": {
+      "contexts": [
+        "context_module"
+      ],
+      "requestIdentifiers": [],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [
+        "unresolved"
+      ],
+      "reviewFlags": [
+        "unresolved-capability-context"
+      ]
+    },
+    "validation.php": {
+      "contexts": [
+        "context_module"
+      ],
+      "requestIdentifiers": [],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 1,
+      "capabilityContextCandidates": [],
+      "reviewFlags": []
+    },
+    "comment.php": {
+      "contexts": [],
+      "requestIdentifiers": [],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": []
+    },
+    "category.php": {
+      "contexts": [
+        "context_coursecat"
+      ],
+      "requestIdentifiers": [],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [
+        "context_coursecat"
+      ],
+      "reviewFlags": []
+    },
+    "block.php": {
+      "contexts": [
+        "context_block"
+      ],
+      "requestIdentifiers": [],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": []
+    },
+    "external.php": {
+      "contexts": [],
+      "requestIdentifiers": [
+        "contextid"
+      ],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [
+        "unresolved"
+      ],
+      "reviewFlags": [
+        "identifier-without-context-signal",
+        "unresolved-capability-context"
+      ]
+    }
+  },
+  "normal": {
+    "index.php": {
+      "contexts": [
+        "context_system"
+      ],
+      "requestIdentifiers": [],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": []
+    },
+    "interaction.php": {
+      "contexts": [
+        "context_system"
+      ],
+      "requestIdentifiers": [],
+      "groupApis": [],
+      "currentUserReferences": 0,
+      "contextValidationSignals": 0,
+      "capabilityContextCandidates": [],
+      "reviewFlags": []
+    }
+  }
+}

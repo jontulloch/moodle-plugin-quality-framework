@@ -1,0 +1,240 @@
+{
+  "controls": {
+    "early.php": {
+      "classification": "early-enforcement-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "late.php": {
+      "classification": "late-enforcement-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "missing.php": {
+      "classification": "missing-session-key-signal",
+      "mutationNames": [
+        "delete_records"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "ignored.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "mutationNames": [
+        "insert_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "generated.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "mutationNames": [
+        "set_config"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "conditional.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "mutationNames": [
+        "set_field"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "branch.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "get.php": {
+      "classification": "early-enforcement-signal",
+      "mutationNames": [
+        "delete_records"
+      ],
+      "methodSignals": [
+        "get-superglobal"
+      ],
+      "formSignals": [],
+      "reviewFlags": [
+        "get-reference-with-mutation"
+      ]
+    },
+    "post.php": {
+      "classification": "early-enforcement-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [
+        "post-superglobal"
+      ],
+      "formSignals": [],
+      "reviewFlags": []
+    },
+    "method.php": {
+      "classification": "early-enforcement-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [
+        "request-method-reference"
+      ],
+      "formSignals": [],
+      "reviewFlags": []
+    },
+    "form.php": {
+      "classification": "missing-session-key-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [
+        "get_data"
+      ],
+      "reviewFlags": [
+        "no-selected-method-indicator",
+        "possible-form-inherited-protection"
+      ]
+    },
+    "file.php": {
+      "classification": "early-enforcement-signal",
+      "mutationNames": [
+        "delete_area_files"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "filesystem.php": {
+      "classification": "missing-session-key-signal",
+      "mutationNames": [
+        "unlink"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "comment.php": {
+      "classification": "no-selected-mutation",
+      "mutationNames": [],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": []
+    },
+    "readonly.php": {
+      "classification": "no-selected-mutation",
+      "mutationNames": [],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": []
+    },
+    "helper.php": {
+      "classification": "missing-session-key-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "submitted.php": {
+      "classification": "early-enforcement-signal",
+      "mutationNames": [
+        "insert_record"
+      ],
+      "methodSignals": [
+        "data-submitted-call"
+      ],
+      "formSignals": [],
+      "reviewFlags": []
+    },
+    "exit.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "alternative.php": {
+      "classification": "non-enforcing-or-uncertain-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    },
+    "callable.php": {
+      "classification": "missing-session-key-signal",
+      "mutationNames": [
+        "update_record"
+      ],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": [
+        "no-selected-method-indicator"
+      ]
+    }
+  },
+  "normal": {
+    "index.php": {
+      "classification": "no-selected-mutation",
+      "mutationNames": [],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": []
+    },
+    "interaction.php": {
+      "classification": "no-selected-mutation",
+      "mutationNames": [],
+      "methodSignals": [],
+      "formSignals": [],
+      "reviewFlags": []
+    }
+  },
+  "otherControls": [
+    "cli/run.php"
+  ]
+}
