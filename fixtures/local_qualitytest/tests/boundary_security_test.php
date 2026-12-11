@@ -45,7 +45,7 @@ final class boundary_security_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $g = $this->getDataGenerator();
-        $course = $g->create_course(['groupmode' => SEPARATEGROUPS]);
+        $course = $g->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
         $other = $g->create_course();
         $owner = $g->create_user();
         $samegroup = $g->create_user();
@@ -71,12 +71,13 @@ final class boundary_security_test extends \advanced_testcase {
         assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $role, $context->id, true);
         // Seed only disposable submission metadata; no actual academic work or feedback.
         $records = [];
-        foreach ([
+        $targets = [
             'owner' => [$activity, $owner],
             'peer' => [$activity, $peer],
             'sibling' => [$sibling, $owner],
             'foreign' => [$foreign, $outsider],
-        ] as $key => [$assignment, $user]) {
+        ];
+        foreach ($targets as $key => [$assignment, $user]) {
             $records[$key] = $DB->insert_record('assign_submission', (object) [
                 'assignment' => $assignment->id,
                 'userid' => $user->id,
@@ -114,8 +115,8 @@ final class boundary_security_test extends \advanced_testcase {
             return $record;
         }
         require_capability('mod/assign:grade', $context);
-        if (groups_get_activity_groupmode($cm) === SEPARATEGROUPS &&
-                !has_capability('moodle/site:accessallgroups', $context)) {
+        $groupmode = (int) groups_get_activity_groupmode($cm);
+        if ($groupmode === SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups', $context)) {
             $allowed = groups_get_activity_allowed_groups($cm, $USER->id);
             $targetgroups = groups_get_all_groups($cm->course, $record->userid, $cm->groupingid);
             if (!array_intersect_key($allowed, $targetgroups)) {
@@ -206,6 +207,13 @@ final class boundary_security_test extends \advanced_testcase {
         $this->setUser($f['teacher']);
         $this->assertTrue(has_capability('mod/assign:grade', $context));
         $this->assertFalse(has_capability('moodle/site:accessallgroups', $context));
+        $cm = get_coursemodule_from_id('assign', $cmid, 0, false, MUST_EXIST);
+        $this->assertSame(SEPARATEGROUPS, (int) groups_get_activity_groupmode($cm), 'Fixture must use separate groups');
+        $allowed = groups_get_activity_allowed_groups($cm, $f['teacher']->id);
+        $ownergroups = groups_get_all_groups($cm->course, $f['owner']->id, $cm->groupingid);
+        $peergroups = groups_get_all_groups($cm->course, $f['peer']->id, $cm->groupingid);
+        $this->assertNotEmpty(array_intersect_key($allowed, $ownergroups));
+        $this->assertEmpty(array_intersect_key($allowed, $peergroups));
         $id = $f['records']['owner'];
         $before = $this->protected_read($cmid, $id);
         $this->protected_change($cmid, $id);
