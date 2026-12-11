@@ -302,6 +302,27 @@ jobs:
           grep -Eiq 'Failures: [1-9]|Errors: [1-9]' "$tmp/privacy.log"
           echo 'Controlled lint, coding standards, PHPUnit and privacy fault probes rejected as expected.' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Dynamic security missing-guard probe (synthetic matrix cell)
+        if: ${{ success() && inputs.pilot_negative && matrix.php == '8.3' && matrix.database == 'mariadb' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          installed=moodle/public/local/qualitytest/tests/security_fixture_test.php
+          tmp=$(mktemp -d)
+          cp "$installed" "$tmp/original.php"
+          trap 'cp "$tmp/original.php" "$installed"; rm -rf "$tmp"' EXIT
+          # Mutation only in disposable installed PHPUnit fixture, never a live endpoint.
+          sed -i '/require_capability(/d' "$installed"
+          if grep -Fq "require_capability('moodle/course:update'" "$installed"; then
+            echo 'Guard mutation not applied'; exit 1
+          fi
+          php -l "$installed"
+          if (cd moodle && php vendor/bin/phpunit public/local/qualitytest/tests/security_fixture_test.php --filter test_denied_change --fail-on-empty-test-suite --fail-on-warning) > "$tmp/probe.log" 2>&1; then
+            echo 'Missing guard was not detected'; exit 1
+          fi
+          grep -F 'SECURITY_FIXTURE_DENIED_WRITE_CHANGED_RECORD' "$tmp/probe.log"
+          echo 'Controlled missing capability guard detected through changed-record assertion.' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Record assessment limitations
         if: ${{ always() }}
         run: |
