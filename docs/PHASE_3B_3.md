@@ -84,3 +84,8 @@ Three PHPUnit tests in external_contract_test.php exercise Moodle external_api v
 
 ### 3B.3h.2 first increment: simulated JSON response handling
 Three PHPUnit tests use injected deterministic callable responses, a trusted synthetic local course target and a small allowlisted label schema. Verify valid import, sequential repeat delivery without update, independent course preservation, simulated rate limit/outage/timeout and exception, recovery, bounded JSON body and invalid response rejection with full course record snapshots. No network client, service registration, live credentials or actual academic data. Sequential idempotence is not concurrent delivery protection; simulated timeout is not transport timeout enforcement; CSV, batch transactions, retry policy and plugin-specific adapters remain outstanding. CI pending.
+
+3B.3h.2 JSON increment verified CI 49312621385: 11/11 jobs, inspected PHP 8.3 MariaDB normal suite 26 tests/214 assertions, 48 browser tests, gate Pass/Review required, Lighthouse 0.97.
+
+### 3B.3h.2 second increment: CSV batch integrity
+Three PHPUnit cases cover a deliberately narrow unquoted two-column CSV contract, bounded rows/bytes, trusted target mapping, duplicate/unknown target rejection, prevalidation before writes, sequential repeat delivery, and actual delegated transaction rollback after an observed first write. Synthetic course summaries only; no network or real academic data. Not general-purpose RFC CSV parsing, concurrency control or rollback of remote side effects. CI pending.
