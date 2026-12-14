@@ -66,7 +66,26 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test installed Moodle
         working-directory: ux
-        run: npx playwright test --config=moodle.config.cjs
+        run: |
+          mkdir -p "$RUNNER_TEMP/dynamic-browser"
+          rm -f results/moodle.json
+          set +e
+          npx playwright test --config=moodle.config.cjs
+          code=$?
+          set -e
+          python3 ../security/dynamic_browser.py \
+            ../security/dynamic-assessments.json results/moodle.json \
+            "$RUNNER_TEMP/dynamic-browser/browser.json" \
+            "$(git -C ../moodle rev-parse HEAD)" "$code"
+          exit "$code"
+      - name: Upload sanitized normal browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dynamic-browser-normal
+          path: ${{ runner.temp }}/dynamic-browser/browser.json
+          retention-days: 7
+          if-no-files-found: warn
       - name: Controlled HTTP integrity fault probes
         shell: bash
         run: |
