@@ -72,3 +72,8 @@ Three PHPUnit tests extend the existing assessment fixture: native add_attempt a
 
 ### 3B.3g.3 second increment
 Native rubric instance validation accepts complete valid selections, rejects missing criterion and foreign rubric level, with no filling changes during validation. Native save_grade checks gradebook override and lock using trusted fixture state, positive initial mark and unchanged grade values after protected writes. Does not assert all metadata unchanged (core may update grader/timestamps). Controlled rubric capability removal in disposable PHPUnit fixture must fail with SECURITY_RUBRIC_CHANGED, restore and rerun. Full rubric submission/instance binding, native browser grading/release/anonymity, persisted audit retention and wider academic mutation coverage remain residual assurance. CI pending; no production changes or performance budget changes.
+
+3B.3g.3 second increment verified in run 49267978512: all 11 jobs passed, including designated rubric permission fault probe. Job-level verification only.
+
+### 3B.3g.3 third increment
+Add native rubric draft association regression test with two grade records in one assignment and a third in a separate course. Verify distinct instance IDs, correct definition, item and rater associations, and preservation of the first persisted draft. Foreign draft created by trusted administrator. This establishes positive association and isolation only, not rejection of untrusted instance IDs or browser controller authorization. No production changes, no threshold changes. CI pending; native instance accessor compatibility must be confirmed.
