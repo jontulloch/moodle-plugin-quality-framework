@@ -412,6 +412,18 @@
       ]
     },
     {
+      "id": "phpunit.assessment_security.rubric_draft_associations",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_rubric_draft_associations",
+      "objective": "Independent rubric drafts bind to the intended definition, grade record and marker",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Positive association and record isolation only; not native HTTP authorization or untrusted instance rejection."
+      ]
+    },
+    {
       "id": "browser.anonymous",
       "domain": "authentication",
       "runner": "playwright",
