@@ -61,3 +61,47 @@ foreach (['qualitystudent', 'qualitypeer'] as $username) {
         'userid' => $owner->id,
     ], 'SYNTHETIC-CONFIDENTIAL-' . $username);
 }
+
+
+// Use core generator only in disposable CLI environment for routed file topology.
+require_once($CFG->libdir . '/testing/generator/lib.php');
+$generator = new testing_data_generator();
+$student = $DB->get_record('user', ['username' => 'qualitystudent'], '*', MUST_EXIST);
+$peer = $DB->get_record('user', ['username' => 'qualitypeer'], '*', MUST_EXIST);
+$teacher = $generator->create_user(['username' => 'qualitygrader', 'password' => 'Synthetic-Grader-Only-123!']);
+update_internal_user_password($teacher, 'Synthetic-Grader-Only-123!');
+$course = $generator->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
+$other = $generator->create_course();
+foreach ([$student, $peer] as $actor) {
+    $generator->enrol_user($actor->id, $course->id, 'student');
+}
+$generator->enrol_user($teacher->id, $course->id, 'teacher');
+$generator->enrol_user($peer->id, $other->id, 'student');
+$group = $generator->create_group(['courseid' => $course->id]);
+$second = $generator->create_group(['courseid' => $course->id]);
+foreach ([$student, $teacher] as $actor) {
+    $generator->create_group_member(['groupid' => $group->id, 'userid' => $actor->id]);
+}
+$generator->create_group_member(['groupid' => $second->id, 'userid' => $peer->id]);
+$activity = $generator->create_module('assign', ['course' => $course->id]);
+$sibling = $generator->create_module('assign', ['course' => $course->id]);
+$foreign = $generator->create_module('assign', ['course' => $other->id]);
+$context = \context_module::instance($activity->cmid);
+$role = $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
+assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $role, $context->id, true);
+$manifest = [];
+$targets = ['owner' => [$activity, $student], 'peer' => [$activity, $peer],
+    'sibling' => [$sibling, $student], 'foreign' => [$foreign, $peer]];
+foreach ($targets as $label => [$assignment, $actor]) {
+    $context = \context_module::instance($assignment->cmid);
+    $id = $DB->insert_record('assign_submission', (object) [
+        'assignment' => $assignment->id, 'userid' => $actor->id, 'timecreated' => time(),
+        'timemodified' => time(), 'status' => 'draft', 'groupid' => 0, 'attemptnumber' => 0, 'latest' => 1,
+    ]);
+    $file = get_file_storage()->create_file_from_string([
+        'contextid' => $context->id, 'component' => 'local_qualitytest', 'filearea' => 'routedfeedback',
+        'itemid' => $id, 'filepath' => '/', 'filename' => 'routed.txt', 'userid' => $actor->id,
+    ], 'SYNTHETIC-ROUTED-' . $label);
+    $manifest[$label] = ['context' => $context->id, 'item' => $id, 'hash' => $file->get_contenthash()];
+}
+file_put_contents($CFG->dataroot . '/quality-file-manifest.json', json_encode($manifest));

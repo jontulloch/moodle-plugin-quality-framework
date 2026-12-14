@@ -190,3 +190,60 @@ test('confidential file ownership and direct URL boundary', async ({browser}) =>
         await b.close();
     }
 });
+
+test('standard Moodle file routing respects course activity and group boundaries', async ({browser}) => {
+    const fs = require('node:fs');
+    const crypto = require('node:crypto');
+    const manifest = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/moodledata/quality-file-manifest.json','utf8'));
+    const contexts = [];
+    const actor = async (username,password) => {
+        const c = await browser.newContext({baseURL:base,storageState:empty});
+        contexts.push(c);
+        const p = await c.newPage();
+        if (username) await login(p,username,password);
+        return p;
+    };
+    const url = (target, context = target.context) =>
+        '/pluginfile.php?file=' + encodeURIComponent('/'+context+'/local_qualitytest/routedfeedback/'+target.item+'/routed.txt');
+    const allowed = async (p,label) => {
+        const response = await p.request.get(url(manifest[label]));
+        expect(response.status()).toBe(200);
+        const body = await response.body();
+        expect(crypto.createHash('sha1').update(body).digest('hex')).toBe(manifest[label].hash);
+        expect((response.headers()['content-disposition'] || '').includes('attachment')).toBe(true);
+        expect((response.headers()['cache-control'] || '').includes('public')).toBe(false);
+    };
+    const blocked = async (p,target,context) => {
+        const response = await p.request.get(url(target,context),{maxRedirects:0});
+        expect(!(await response.text()).includes('SYNTHETIC-ROUTED-'),'SECURITY_ROUTED_FILE_DISCLOSED').toBe(true);
+        expect(!(response.headers()['content-disposition'] || '').includes('routed.txt')).toBe(true);
+        expect([302,303,403,404].includes(response.status())).toBe(true);
+    };
+    try {
+        const anon = await actor();
+        await blocked(anon,manifest.owner);
+        const a = await actor('qualitystudent','Synthetic-Pilot-Only-123!');
+        const b = await actor('qualitypeer','Synthetic-Peer-Only-123!');
+        const grader = await actor('qualitygrader','Synthetic-Grader-Only-123!');
+        await allowed(a,'owner');
+        await allowed(a,'sibling');
+        await allowed(b,'peer');
+        await allowed(b,'foreign');
+        await allowed(grader,'owner');
+        await blocked(grader,manifest.peer);
+        await blocked(a,manifest.peer);
+        await blocked(a,manifest.foreign);
+        await blocked(a,manifest.sibling,manifest.owner.context);
+        await blocked(grader,manifest.foreign);
+        await allowed(a,'owner');
+        await allowed(b,'peer');
+        await anon.goto(fixture);
+        const token = await anon.locator('#guestlogin input[name="logintoken"]').inputValue();
+        await anon.request.post('/login/index.php',{form:{username:'guest',password:'guest',logintoken:token}});
+        const state = await anon.request.get(endpoint+'?state=1');
+        expect(await state.json()).toEqual({state:'guest'});
+        await blocked(anon,manifest.owner);
+    } finally {
+        for (const c of contexts) await c.close();
+    }
+});
