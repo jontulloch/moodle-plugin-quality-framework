@@ -109,3 +109,8 @@ Versioned catalogue maps 34 named PHPUnit fixture methods and seven named instal
 
 ### 3B.3i.1b normal PHPUnit execution capture
 Pilot-only existing normal PHPUnit command adds upstream supported --log-junit (fixed workspace junit.xml). Extract named cases before any mutation probes, record exact run/attempt/checkout revision and Moodle git revision, matrix and bounded status messages. Missing, duplicate, skipped, assertion-free or nonzero suite evidence cannot pass. Upload only sanitized JSON per cell, never raw XML; normal exit code preserved. Parser unit tests run in existing security job. Evidence completeness enforcement, report integration, exact patch versions and browser/probe capture follow; no existing thresholds relaxed. CI pending.
+
+3B.3i.1b verified in run 49339357195 (#65): all 11 jobs passed (job-level verification).
+
+### Academic residual regression carried forward
+Transfer the independent rubric draft association test from the retired dynamic-security branch into the active integration branch, using persisted record lookups instead of unverified instance accessors. Register the new test in the evidence catalogue. Positive record isolation only; no native HTTP authorization or untrusted instance-reference rejection claim. No production changes or threshold changes. CI pending.
