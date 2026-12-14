@@ -458,4 +458,38 @@ final class assessment_security_test extends \advanced_testcase {
         $this->assertEquals(65, $this->assignment($f['activity'])->get_user_grade($student, false, 0)->grade);
         $this->assertEquals(81, $DB->get_field('grade_grades', 'finalgrade', ['id' => $book->id]));
     }
+
+    /**
+     * Rubric drafts for distinct grade records remain independently associated.
+     */
+    public function test_rubric_draft_associations(): void {
+        global $CFG, $DB, $USER;
+        $f = $this->fixture();
+        require_once($CFG->dirroot . '/grade/grading/lib.php');
+        $generator = $this->getDataGenerator()->get_plugin_generator('gradingform_rubric');
+        $local = $generator->get_test_rubric($f['context'], 'mod_assign', 'submission');
+        $foreigncontext = \context_module::instance($f['foreign']->cmid);
+        $foreign = $generator->get_test_rubric($foreigncontext, 'mod_assign', 'submission');
+        $assign = $this->assignment($f['activity']);
+        $student = $assign->get_user_grade($f['student']->id, true, 0);
+        $peer = $assign->get_user_grade($f['peer']->id, true, 0);
+        $other = $this->assignment($f['foreign'])->get_user_grade($f['outsider']->id, true, 0);
+        $this->setUser($f['teacher']);
+        $first = $local->get_or_create_instance(0, $f['teacher']->id, $student->id);
+        $before = $DB->get_record('grading_instances', ['id' => $first->get_id()], '*', MUST_EXIST);
+        $second = $local->get_or_create_instance(0, $f['teacher']->id, $peer->id);
+        $this->assertNotEquals($first->get_id(), $second->get_id());
+        $this->assertEquals($student->id, $first->get_data('itemid'));
+        $this->assertEquals($peer->id, $second->get_data('itemid'));
+        $this->assertEquals($local->get_definition()->id, $first->get_data('definitionid'));
+        $this->assertEquals($local->get_definition()->id, $second->get_data('definitionid'));
+        $this->assertEquals($f['teacher']->id, $second->get_data('raterid'));
+        // Trusted administrator creates a separate draft in the other activity.
+        $this->setAdminUser();
+        $third = $foreign->get_or_create_instance(0, $USER->id, $other->id);
+        $this->assertNotEquals($first->get_id(), $third->get_id());
+        $this->assertEquals($other->id, $third->get_data('itemid'));
+        $this->assertEquals($foreign->get_definition()->id, $third->get_data('definitionid'));
+        $this->assertEquals($before, $DB->get_record('grading_instances', ['id' => $first->get_id()]));
+    }
 }
