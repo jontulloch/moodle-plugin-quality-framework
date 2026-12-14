@@ -99,3 +99,8 @@ Three PHPUnit cases exercise a private synthetic adapter with explicit request f
 
 ### 3B.3h.3 final pilot increment
 Three additional PHPUnit cases: administrative configuration-presence response guarded by moodle/site:config, real synthetic Moodle config storage and removal; teacher/student denial, no value returned; actual disposable JSON-lines diagnostic file with exact bounded contents and synthetic configuration/private-note/email exclusion; native Assignment grade and submission snapshots preserved during simulated review outage. These are example boundaries, not encryption-at-rest, general Moodle configuration secrecy, production log backend coverage, actual provider transport or GDPR certification. The review adapter is intentionally read-only; transaction rollback is covered separately in CSV cases. CI pending. Residual production credential storage, actual log routing/retention/access, real transport and plugin adoption remain open. No production changes or budget changes.
+
+3B.3h.3 final pilot verified CI 49328250294: 11/11 jobs, inspected PHP 8.3 MariaDB 35 normal tests/280 assertions, 48 installed browser tests, gate Pass/Review required, Lighthouse 0.91.
+
+### 3B.3i.1a evidence catalogue and contract
+Versioned catalogue maps 34 named PHPUnit fixture methods and seven named installed browser tests to objectives, expected outcomes and limitations. Execution schema defines revision/run/attempt/environment and individual result status. Catalogue is not execution evidence; no results are generated or inferred by this increment. Controlled probes, actual structured capture, completeness/provenance validation and reporting follow. No enforcement or budget changes.

@@ -1,0 +1,499 @@
+{
+  "schemaVersion": 1,
+  "component": "local_qualitytest",
+  "scope": "synthetic-pilot",
+  "assessments": [
+    {
+      "id": "phpunit.assessment_security.extension_boundaries",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_extension_boundaries",
+      "objective": "Assignment extensions respect permissions and valid targets",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Native extension operations; not the full browser workflow."
+      ]
+    },
+    {
+      "id": "phpunit.assessment_security.anonymous_identity_boundary",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_anonymous_identity_boundary",
+      "objective": "Anonymous identity mappings and reveal permissions",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Native mapping and reveal APIs; not comprehensive identity disclosure testing."
+      ]
+    },
+    {
+      "id": "phpunit.assessment_security.workflow_grade_export_boundary",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_workflow_grade_export_boundary",
+      "objective": "Unreleased grades are withheld from gradebook export",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Native export API; not every student-facing view."
+      ]
+    },
+    {
+      "id": "phpunit.assessment_security.grading_capability_boundary",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_grading_capability_boundary",
+      "objective": "Grading operations respect capability boundaries",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Selected native grading operations only."
+      ]
+    },
+    {
+      "id": "phpunit.assessment_security.attempt_integrity",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_attempt_integrity",
+      "objective": "Reopened attempts preserve previous records",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Selected native attempt transition; not all submission plugins."
+      ]
+    },
+    {
+      "id": "phpunit.assessment_security.extension_audit_event",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_extension_audit_event",
+      "objective": "Extension changes produce the expected event",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Event capture; not persistent audit retention."
+      ]
+    },
+    {
+      "id": "phpunit.assessment_security.rubric_definition_boundary",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_rubric_definition_boundary",
+      "objective": "Rubric changes respect context and permission",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Example guarded operation; not native HTTP controller."
+      ]
+    },
+    {
+      "id": "phpunit.assessment_security.rubric_selection_integrity",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_rubric_selection_integrity",
+      "objective": "Rubric selections match valid criteria and levels",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Validation only; not complete rubric submission binding."
+      ]
+    },
+    {
+      "id": "phpunit.assessment_security.gradebook_protected_values",
+      "domain": "academic",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/assessment_security_test.php",
+      "selector": "local_qualitytest\\assessment_security_test::test_gradebook_protected_values",
+      "objective": "Locked and overridden grades retain protected values",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Selected grade values; not all gradebook metadata."
+      ]
+    },
+    {
+      "id": "phpunit.boundary_security.ownership_boundary",
+      "domain": "resource-access",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/boundary_security_test.php",
+      "selector": "local_qualitytest\\boundary_security_test::test_ownership_boundary",
+      "objective": "Resource access respects ownership",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Synthetic policy fixture."
+      ]
+    },
+    {
+      "id": "phpunit.boundary_security.activity_binding",
+      "domain": "resource-access",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/boundary_security_test.php",
+      "selector": "local_qualitytest\\boundary_security_test::test_activity_binding",
+      "objective": "Resource belongs to the intended activity",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Synthetic policy fixture."
+      ]
+    },
+    {
+      "id": "phpunit.boundary_security.group_boundary",
+      "domain": "resource-access",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/boundary_security_test.php",
+      "selector": "local_qualitytest\\boundary_security_test::test_group_boundary",
+      "objective": "Separate group access is respected",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Synthetic policy fixture."
+      ]
+    },
+    {
+      "id": "phpunit.external_contract.parameter_contract",
+      "domain": "external-functions",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/external_contract_test.php",
+      "selector": "local_qualitytest\\external_contract_test::test_parameter_contract",
+      "objective": "Invalid parameters are rejected before writes",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Private example operation; no registered service."
+      ]
+    },
+    {
+      "id": "phpunit.external_contract.context_and_permissions",
+      "domain": "external-functions",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/external_contract_test.php",
+      "selector": "local_qualitytest\\external_contract_test::test_context_and_permissions",
+      "objective": "External operation respects context and capability",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Direct API call; not token or HTTP authentication."
+      ]
+    },
+    {
+      "id": "phpunit.external_contract.response_contract",
+      "domain": "external-functions",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/external_contract_test.php",
+      "selector": "local_qualitytest\\external_contract_test::test_response_contract",
+      "objective": "Response schema excludes undeclared fields and rejects invalid data",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Direct API contract only."
+      ]
+    },
+    {
+      "id": "phpunit.integration_batch.valid_batch_and_repeat",
+      "domain": "integration-resilience",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_batch_test.php",
+      "selector": "local_qualitytest\\integration_batch_test::test_valid_batch_and_repeat",
+      "objective": "Valid CSV batch updates intended records and repeat is unchanged",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Restricted unquoted CSV; sequential delivery."
+      ]
+    },
+    {
+      "id": "phpunit.integration_batch.invalid_batch_preserves_records",
+      "domain": "integration-resilience",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_batch_test.php",
+      "selector": "local_qualitytest\\integration_batch_test::test_invalid_batch_preserves_records",
+      "objective": "Invalid CSV batch preserves existing records",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Restricted CSV contract."
+      ]
+    },
+    {
+      "id": "phpunit.integration_batch.batch_rollback",
+      "domain": "integration-resilience",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_batch_test.php",
+      "selector": "local_qualitytest\\integration_batch_test::test_batch_rollback",
+      "objective": "Processing failure rolls back local database changes",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Local transaction; no remote side effects."
+      ]
+    },
+    {
+      "id": "phpunit.integration_privacy.minimal_request",
+      "domain": "integration-privacy",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_privacy_test.php",
+      "selector": "local_qualitytest\\integration_privacy_test::test_minimal_request",
+      "objective": "Only required request fields are passed",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Synthetic adapter; no live transport."
+      ]
+    },
+    {
+      "id": "phpunit.integration_privacy.missing_configuration",
+      "domain": "integration-privacy",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_privacy_test.php",
+      "selector": "local_qualitytest\\integration_privacy_test::test_missing_configuration",
+      "objective": "Missing configuration prevents provider calls",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Synthetic adapter."
+      ]
+    },
+    {
+      "id": "phpunit.integration_privacy.bounded_diagnostics",
+      "domain": "integration-privacy",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_privacy_test.php",
+      "selector": "local_qualitytest\\integration_privacy_test::test_bounded_diagnostics",
+      "objective": "Diagnostic outcomes exclude confidential details",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Returned structure only."
+      ]
+    },
+    {
+      "id": "phpunit.integration_privacy.stored_configuration_access",
+      "domain": "integration-privacy",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_privacy_test.php",
+      "selector": "local_qualitytest\\integration_privacy_test::test_stored_configuration_access",
+      "objective": "Administrative configuration status is permission restricted",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Example boundary; no encryption guarantee."
+      ]
+    },
+    {
+      "id": "phpunit.integration_privacy.diagnostic_log_contents",
+      "domain": "integration-privacy",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_privacy_test.php",
+      "selector": "local_qualitytest\\integration_privacy_test::test_diagnostic_log_contents",
+      "objective": "Disposable log excludes confidential details",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Not production log routing or retention."
+      ]
+    },
+    {
+      "id": "phpunit.integration_privacy.academic_state_preservation",
+      "domain": "integration-privacy",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_privacy_test.php",
+      "selector": "local_qualitytest\\integration_privacy_test::test_academic_state_preservation",
+      "objective": "Read-only review outage preserves grade and submission records",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Synthetic adapter; not all grading workflows."
+      ]
+    },
+    {
+      "id": "phpunit.integration_response.success_and_repeat_delivery",
+      "domain": "integration-resilience",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_response_test.php",
+      "selector": "local_qualitytest\\integration_response_test::test_success_and_repeat_delivery",
+      "objective": "Valid response updates intended record and repeat is unchanged",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Sequential delivery only."
+      ]
+    },
+    {
+      "id": "phpunit.integration_response.provider_failure_preserves_state",
+      "domain": "integration-resilience",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_response_test.php",
+      "selector": "local_qualitytest\\integration_response_test::test_provider_failure_preserves_state",
+      "objective": "Simulated service failures preserve state and recovery succeeds",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "No actual network timeout."
+      ]
+    },
+    {
+      "id": "phpunit.integration_response.invalid_response_preserves_state",
+      "domain": "integration-resilience",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/integration_response_test.php",
+      "selector": "local_qualitytest\\integration_response_test::test_invalid_response_preserves_state",
+      "objective": "Invalid response preserves existing records",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Narrow synthetic JSON contract."
+      ]
+    },
+    {
+      "id": "phpunit.role_security.role_grant_and_revocation",
+      "domain": "roles",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/role_security_test.php",
+      "selector": "local_qualitytest\\role_security_test::test_role_grant_and_revocation",
+      "objective": "Role grants and revocation affect permissions",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Selected synthetic roles."
+      ]
+    },
+    {
+      "id": "phpunit.role_security.context_overrides_and_prohibit",
+      "domain": "roles",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/role_security_test.php",
+      "selector": "local_qualitytest\\role_security_test::test_context_overrides_and_prohibit",
+      "objective": "Context overrides and prohibit are respected",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Selected capability combinations."
+      ]
+    },
+    {
+      "id": "phpunit.role_security.self_elevation_denied",
+      "domain": "roles",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/role_security_test.php",
+      "selector": "local_qualitytest\\role_security_test::test_self_elevation_denied",
+      "objective": "Unauthorised role elevation is denied",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Selected native role operations."
+      ]
+    },
+    {
+      "id": "phpunit.role_security.administrative_boundary",
+      "domain": "roles",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/role_security_test.php",
+      "selector": "local_qualitytest\\role_security_test::test_administrative_boundary",
+      "objective": "Administrative configuration permission is enforced",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Selected administrative operation."
+      ]
+    },
+    {
+      "id": "phpunit.security_fixture.fixture_topology",
+      "domain": "foundation",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/security_fixture_test.php",
+      "selector": "local_qualitytest\\security_fixture_test::test_fixture_topology",
+      "objective": "Synthetic actors and resources are correctly arranged",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Fixture prerequisite, not independent security assurance."
+      ]
+    },
+    {
+      "id": "phpunit.security_fixture.allowed_change",
+      "domain": "foundation",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/security_fixture_test.php",
+      "selector": "local_qualitytest\\security_fixture_test::test_allowed_change",
+      "objective": "Authorised course change succeeds",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Example operation."
+      ]
+    },
+    {
+      "id": "phpunit.security_fixture.denied_change",
+      "domain": "foundation",
+      "runner": "phpunit",
+      "source": "fixtures/local_qualitytest/tests/security_fixture_test.php",
+      "selector": "local_qualitytest\\security_fixture_test::test_denied_change",
+      "objective": "Denied course change preserves record",
+      "expected": "Named test completes without failure, error or skip",
+      "limitations": [
+        "Example operation."
+      ]
+    },
+    {
+      "id": "browser.anonymous",
+      "domain": "authentication",
+      "runner": "playwright",
+      "source": "ux/moodle-tests/session-security.spec.cjs",
+      "selector": "anonymous direct HTTP access is denied without disclosure",
+      "objective": "anonymous direct HTTP access is denied without disclosure",
+      "expected": "Named test completes without failure or skip",
+      "limitations": [
+        "Loopback fixture; not SSO."
+      ]
+    },
+    {
+      "id": "browser.guest",
+      "domain": "authentication",
+      "runner": "playwright",
+      "source": "ux/moodle-tests/session-security.spec.cjs",
+      "selector": "explicit guest login cannot access protected session fixture",
+      "objective": "explicit guest login cannot access protected session fixture",
+      "expected": "Named test completes without failure or skip",
+      "limitations": [
+        "Loopback fixture."
+      ]
+    },
+    {
+      "id": "browser.sessions",
+      "domain": "authentication",
+      "runner": "playwright",
+      "source": "ux/moodle-tests/session-security.spec.cjs",
+      "selector": "independent authenticated sessions, logout and rejected session keys",
+      "objective": "independent authenticated sessions, logout and rejected session keys",
+      "expected": "Named test completes without failure or skip",
+      "limitations": [
+        "Loopback sessions; not TLS or SSO."
+      ]
+    },
+    {
+      "id": "browser.request-integrity",
+      "domain": "request-integrity",
+      "runner": "playwright",
+      "source": "ux/moodle-tests/session-security.spec.cjs",
+      "selector": "request integrity fault probe controls",
+      "objective": "request integrity fault probe controls",
+      "expected": "Named test completes without failure or skip",
+      "limitations": [
+        "Fixture request integrity only."
+      ]
+    },
+    {
+      "id": "browser.confidential-file",
+      "domain": "resource-access",
+      "runner": "playwright",
+      "source": "ux/moodle-tests/session-security.spec.cjs",
+      "selector": "confidential file ownership and direct URL boundary",
+      "objective": "confidential file ownership and direct URL boundary",
+      "expected": "Named test completes without failure or skip",
+      "limitations": [
+        "Synthetic file; not all file areas."
+      ]
+    },
+    {
+      "id": "browser.routed-file",
+      "domain": "resource-access",
+      "runner": "playwright",
+      "source": "ux/moodle-tests/session-security.spec.cjs",
+      "selector": "standard Moodle file routing respects course activity and group boundaries",
+      "objective": "standard Moodle file routing respects course activity and group boundaries",
+      "expected": "Named test completes without failure or skip",
+      "limitations": [
+        "Synthetic callback; not all pluginfile routes."
+      ]
+    },
+    {
+      "id": "browser.academic-workflow",
+      "domain": "academic",
+      "runner": "playwright",
+      "source": "ux/moodle-tests/session-security.spec.cjs",
+      "selector": "academic workflow protects unreleased grades and feedback",
+      "objective": "academic workflow protects unreleased grades and feedback",
+      "expected": "Named test completes without failure or skip",
+      "limitations": [
+        "Example workflow endpoint; not native grading UI."
+      ]
+    }
+  ]
+}
