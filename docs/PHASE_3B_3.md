@@ -114,3 +114,8 @@ Pilot-only existing normal PHPUnit command adds upstream supported --log-junit (
 
 ### Academic residual regression carried forward
 Transfer the independent rubric draft association test from the retired dynamic-security branch into the active integration branch, using persisted record lookups instead of unverified instance accessors. Register the new test in the evidence catalogue. Positive record isolation only; no native HTTP authorization or untrusted instance-reference rejection claim. No production changes or threshold changes. CI pending.
+
+Carried-forward academic regression verified in run 49342435535 (#67): all 11 jobs passed (job-level verification).
+
+### 3B.3i.1c normal browser execution capture
+Extract seven named session-security Playwright outcomes from the existing normal-suite JSON report before any controlled HTTP fault probes. Match catalogue source, title and project; classify missing, duplicate, skipped, repeated, failed and nonzero-suite results conservatively. Retain fixed diagnostic text only in the new sanitized evidence artifact, with run, attempt, checkout and Moodle revisions and pilot environment. Preserve the normal suite exit code and existing performance/security thresholds. Existing browser reports and their retention are unchanged; this does not establish complete artifact privacy. Parser regression tests execute in the existing security job. CI pending; actual report path normalization and per-case evidence completeness must be verified. Controlled-probe evidence, aggregation and enforcement remain subsequent increments.
