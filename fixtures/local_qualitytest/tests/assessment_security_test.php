@@ -458,4 +458,45 @@ final class assessment_security_test extends \advanced_testcase {
         $this->assertEquals(65, $this->assignment($f['activity'])->get_user_grade($student, false, 0)->grade);
         $this->assertEquals(81, $DB->get_field('grade_grades', 'finalgrade', ['id' => $book->id]));
     }
+
+    /**
+     * Rubric drafts for distinct grade records remain independently associated.
+     */
+    public function test_rubric_draft_associations(): void {
+        global $CFG, $DB, $USER;
+        $f = $this->fixture();
+        require_once($CFG->dirroot . '/grade/grading/lib.php');
+        $generator = $this->getDataGenerator()->get_plugin_generator('gradingform_rubric');
+        $local = $generator->get_test_rubric($f['context'], 'mod_assign', 'submission');
+        $foreigncontext = \context_module::instance($f['foreign']->cmid);
+        $foreign = $generator->get_test_rubric($foreigncontext, 'mod_assign', 'submission');
+        $assign = $this->assignment($f['activity']);
+        $student = $assign->get_user_grade($f['student']->id, true, 0);
+        $peer = $assign->get_user_grade($f['peer']->id, true, 0);
+        $other = $this->assignment($f['foreign'])->get_user_grade($f['outsider']->id, true, 0);
+        $this->setUser($f['teacher']);
+        $local->get_or_create_instance(0, $f['teacher']->id, $student->id);
+        $before = $DB->get_record('grading_instances', [
+            'definitionid' => $local->get_definition()->id,
+            'itemid' => $student->id,
+            'raterid' => $f['teacher']->id,
+        ], '*', MUST_EXIST);
+        $local->get_or_create_instance(0, $f['teacher']->id, $peer->id);
+        $second = $DB->get_record('grading_instances', [
+            'definitionid' => $local->get_definition()->id,
+            'itemid' => $peer->id,
+            'raterid' => $f['teacher']->id,
+        ], '*', MUST_EXIST);
+        $this->assertNotEquals($before->id, $second->id);
+        $this->setAdminUser();
+        $foreign->get_or_create_instance(0, $USER->id, $other->id);
+        $third = $DB->get_record('grading_instances', [
+            'definitionid' => $foreign->get_definition()->id,
+            'itemid' => $other->id,
+            'raterid' => $USER->id,
+        ], '*', MUST_EXIST);
+        $this->assertNotEquals($before->id, $third->id);
+        $this->assertNotEquals($second->id, $third->id);
+        $this->assertEquals($before, $DB->get_record('grading_instances', ['id' => $before->id]));
+    }
 }
