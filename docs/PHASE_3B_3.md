@@ -72,3 +72,8 @@ Three PHPUnit tests extend the existing assessment fixture: native add_attempt a
 
 ### 3B.3g.3 second increment
 Native rubric instance validation accepts complete valid selections, rejects missing criterion and foreign rubric level, with no filling changes during validation. Native save_grade checks gradebook override and lock using trusted fixture state, positive initial mark and unchanged grade values after protected writes. Does not assert all metadata unchanged (core may update grader/timestamps). Controlled rubric capability removal in disposable PHPUnit fixture must fail with SECURITY_RUBRIC_CHANGED, restore and rerun. Full rubric submission/instance binding, native browser grading/release/anonymity, persisted audit retention and wider academic mutation coverage remain residual assurance. CI pending; no production changes or performance budget changes.
+
+3B.3g.3 second increment verified run 49267978512; merged PR #6 as beba7a7, main CI 49272957476 passed 11/11, 48 browser tests, gate Pass/Review required, Lighthouse 0.94. New branch phase-3/integration-security from verified main.
+
+### 3B.3h.1 external function contract pilot
+Three PHPUnit tests in external_contract_test.php exercise Moodle external_api validation, explicit context restriction, course update capability, authorized course summary change, invalid input and denied operation record preservation, return schema filtering and rejection of malformed response. Example private operation is not registered as a web service; no service tokens, HTTP transport, real credentials or external requests. Does not establish authentication transport or plugin-specific integration coverage. CI pending. No quality threshold changes.
