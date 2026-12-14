@@ -89,3 +89,8 @@ Three PHPUnit tests use injected deterministic callable responses, a trusted syn
 
 ### 3B.3h.2 second increment: CSV batch integrity
 Three PHPUnit cases cover a deliberately narrow unquoted two-column CSV contract, bounded rows/bytes, trusted target mapping, duplicate/unknown target rejection, prevalidation before writes, sequential repeat delivery, and actual delegated transaction rollback after an observed first write. Synthetic course summaries only; no network or real academic data. Not general-purpose RFC CSV parsing, concurrency control or rollback of remote side effects. CI pending.
+
+3B.3h.2 CSV increment verified CI 49320142467: 11/11 jobs, inspected PHP 8.3 MariaDB normal suite 29 tests/250 assertions, 48 browser tests, gate Pass/Review required, Lighthouse 0.93.
+
+### 3B.3h.3 first increment: minimal requests and bounded diagnostics
+Three PHPUnit cases exercise a private synthetic adapter with explicit request field selection, separate synthetic configuration argument, missing configuration preventing provider invocation, fixed diagnostic outcomes for malformed/unavailable responses and exceptions, and successful recovery. Exact response equality confirms no provider details or private local fields in returned diagnostic structures. No live transport, credential store, logging backend or real personal information; not a claim of complete credential redaction or GDPR compliance. Actual configuration storage, logging, transport and plugin-specific adoption remain residual assurance. CI pending.
