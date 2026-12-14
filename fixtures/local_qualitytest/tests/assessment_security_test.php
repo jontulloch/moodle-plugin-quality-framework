@@ -225,6 +225,20 @@ final class assessment_security_test extends \advanced_testcase {
     }
 
     /**
+     * Invoke the protected native attempt routine in PHPUnit only.
+     *
+     * This exercises its internal capability check, not the public HTTP controller.
+     *
+     * @param \assign $assign Assignment instance.
+     * @param int $userid Target student.
+     * @return bool Whether the attempt was created.
+     */
+    private function invoke_add_attempt(\assign $assign, int $userid): bool {
+        $method = new \ReflectionMethod(\assign::class, 'add_attempt');
+        return $method->invoke($assign, $userid);
+    }
+
+    /**
      * Reopen only with grading permission and preserve prior attempts.
      */
     public function test_attempt_integrity(): void {
@@ -240,7 +254,7 @@ final class assessment_security_test extends \advanced_testcase {
         $this->setUser($f['student']);
         $denied = false;
         try {
-            $this->assignment($f['activity'])->add_attempt($student);
+            $this->invoke_add_attempt($this->assignment($f['activity']), $student);
         } catch (\required_capability_exception $e) {
             $denied = true;
         }
@@ -248,7 +262,7 @@ final class assessment_security_test extends \advanced_testcase {
         $this->assertTrue($denied);
         $this->setUser($f['teacher']);
         $assign = $this->assignment($f['activity']);
-        $this->assertTrue($assign->add_attempt($student));
+        $this->assertTrue($this->invoke_add_attempt($assign, $student));
         $latest = $assign->get_user_submission($student, false);
         $this->assertEquals(1, $latest->attemptnumber);
         $this->assertEquals(ASSIGN_SUBMISSION_STATUS_REOPENED, $latest->status);
@@ -258,7 +272,7 @@ final class assessment_security_test extends \advanced_testcase {
         $this->assertEquals($peer, $DB->get_record('assign_submission', ['id' => $peer->id]));
         $this->assertEquals($grade, $DB->get_record('assign_grades', ['id' => $grade->id]));
         $after = $DB->get_records('assign_submission', ['assignment' => $id], 'id');
-        $this->assertFalse($assign->add_attempt($student));
+        $this->assertFalse($this->invoke_add_attempt($assign, $student));
         $this->assertEquals($after, $DB->get_records('assign_submission', ['assignment' => $id], 'id'));
     }
 
@@ -326,10 +340,20 @@ final class assessment_security_test extends \advanced_testcase {
         $foreigncontext = \context_module::instance($f['foreign']->cmid);
         $criteria = ['Evidence' => ['Not demonstrated' => 0, 'Demonstrated' => 4]];
         $local = $generator->create_instance(
-            $f['context'], 'mod_assign', 'submission', 'Local rubric', 'Synthetic', $criteria
+            $f['context'],
+            'mod_assign',
+            'submission',
+            'Local rubric',
+            'Synthetic',
+            $criteria
         );
         $foreign = $generator->create_instance(
-            $foreigncontext, 'mod_assign', 'submission', 'Foreign rubric', 'Synthetic', $criteria
+            $foreigncontext,
+            'mod_assign',
+            'submission',
+            'Foreign rubric',
+            'Synthetic',
+            $criteria
         );
         $localid = $local->get_definition()->id;
         $foreignid = $foreign->get_definition()->id;
