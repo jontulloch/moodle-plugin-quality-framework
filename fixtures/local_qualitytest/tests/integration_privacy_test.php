@@ -136,4 +136,108 @@ final class integration_privacy_test extends \advanced_testcase {
         $recovered = static fn(array $request, string $configuration) => ['status' => 200, 'result' => 'accepted'];
         $this->assertSame(['status' => 'accepted'], $this->request_review($record, $credential, $recovered));
     }
+
+    /**
+     * Example administrative configuration inspection with a minimal response.
+     *
+     * @return array Configuration presence only.
+     */
+    private function configuration_status(): array {
+        require_capability('moodle/site:config', \context_system::instance());
+        return ['configured' => (string) get_config('local_qualitytest', 'syntheticconfiguration') !== ''];
+    }
+
+    /**
+     * Stored configuration status requires administrative permission.
+     */
+    public function test_stored_configuration_access(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $value = 'SYNTHETIC-CONFIGURATION-VALUE';
+        set_config('syntheticconfiguration', $value, 'local_qualitytest');
+        $this->assertSame(['configured' => true], $this->configuration_status());
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $teacher = $generator->create_user();
+        $student = $generator->create_user();
+        $generator->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $generator->enrol_user($student->id, $course->id, 'student');
+        foreach ([$teacher, $student] as $actor) {
+            $this->setUser($actor);
+            $denied = false;
+            try {
+                $this->configuration_status();
+            } catch (\required_capability_exception $e) {
+                $denied = true;
+            }
+            $this->assertTrue($denied);
+        }
+        $this->setAdminUser();
+        $this->assertSame($value, get_config('local_qualitytest', 'syntheticconfiguration'));
+        unset_config('syntheticconfiguration', 'local_qualitytest');
+        $this->assertSame(['configured' => false], $this->configuration_status());
+    }
+
+    /**
+     * Record only bounded diagnostic outcomes in a disposable local log.
+     */
+    public function test_diagnostic_log_contents(): void {
+        $this->resetAfterTest();
+        $record = $this->record();
+        $credential = 'SYNTHETIC-CONFIGURATION-VALUE';
+        $detail = $credential . ' ' . $record['notes'];
+        $directory = make_request_directory();
+        $path = $directory . '/integration-diagnostics.jsonl';
+        $providers = [
+            static fn() => ['status' => 503, 'message' => $detail],
+            static fn() => ['status' => 200, 'result' => $detail],
+            static function () use ($detail): array {
+                throw new \RuntimeException($detail);
+            },
+            static fn() => ['status' => 200, 'result' => 'accepted'],
+        ];
+        foreach ($providers as $provider) {
+            $diagnostic = $this->request_review($record, $credential, $provider);
+            $line = json_encode($diagnostic, JSON_THROW_ON_ERROR) . "\n";
+            $this->assertSame(strlen($line), file_put_contents($path, $line, FILE_APPEND | LOCK_EX));
+        }
+        $this->assertSame(
+            "{\"status\":\"unavailable\"}\n{\"status\":\"invalid_response\"}\n" .
+                "{\"status\":\"unavailable\"}\n{\"status\":\"accepted\"}\n",
+            file_get_contents($path)
+        );
+        $this->assertStringNotContainsString($credential, file_get_contents($path));
+        $this->assertStringNotContainsString($record['notes'], file_get_contents($path));
+        $this->assertStringNotContainsString($record['email'], file_get_contents($path));
+        $this->assertTrue(unlink($path));
+    }
+
+    /**
+     * Simulated review failure leaves an existing native Assignment grade intact.
+     */
+    public function test_academic_state_preservation(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/assign/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        $activity = $generator->create_module('assign', ['course' => $course->id, 'grade' => 100]);
+        $assign = new \assign(\context_module::instance($activity->cmid), null, null);
+        $assign->get_user_submission($student->id, true, 0);
+        $grade = $assign->get_user_grade($student->id, true, 0);
+        // Trusted fixture setup, not a user-facing grading operation.
+        $DB->set_field('assign_grades', 'grade', 71, ['id' => $grade->id]);
+        $before = $DB->get_records('assign_grades', ['assignment' => $activity->id], 'id');
+        $submissions = $DB->get_records('assign_submission', ['assignment' => $activity->id], 'id');
+        $record = $this->record();
+        $credential = 'SYNTHETIC-CONFIGURATION-VALUE';
+        $provider = static fn() => ['status' => 503, 'message' => 'Synthetic service failure'];
+        $this->assertSame(['status' => 'unavailable'], $this->request_review($record, $credential, $provider));
+        $this->assertEquals($before, $DB->get_records('assign_grades', ['assignment' => $activity->id], 'id'));
+        $this->assertEquals($submissions, $DB->get_records('assign_submission', ['assignment' => $activity->id], 'id'));
+        $this->assertEquals(71, $DB->get_field('assign_grades', 'grade', ['id' => $grade->id]));
+    }
 }
