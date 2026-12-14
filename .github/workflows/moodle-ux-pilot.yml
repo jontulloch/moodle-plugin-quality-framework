@@ -40,8 +40,19 @@ jobs:
           test -f "$cli/install.php"
           php "$cli/install.php" --non-interactive --agree-license --wwwroot=http://127.0.0.1:8766 --dataroot="$RUNNER_TEMP/moodledata" --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle --dbuser=root --dbpass=synthetic-db-password --fullname='Synthetic Moodle' --shortname=Pilot --adminuser=admin --adminpass='Synthetic-Admin-Only-123!' --adminemail=admin@example.invalid
           php "$cli/cfg.php" --name=theme --set=boost
+          # Explicit guest authentication is required for the guest denial scenario.
+          php "$cli/cfg.php" --name=guestloginbutton --set=1
           php -r 'define("CLI_SCRIPT", true); require "moodle/config.php"; require_once($CFG->dirroot . "/user/lib.php"); $u=(object)["username"=>"qualitystudent","password"=>"Synthetic-Pilot-Only-123!","firstname"=>"Synthetic","lastname"=>"Student","email"=>"student@example.com","city"=>"London","country"=>"GB","auth"=>"manual","confirmed"=>1,"mnethostid"=>$CFG->mnet_localhost_id,"suspended"=>0,"deleted"=>0]; $id = user_create_user($u, false); $user = $DB->get_record("user", ["id" => $id], "*", MUST_EXIST); update_internal_user_password($user, "Synthetic-Pilot-Only-123!"); $user = $DB->get_record("user", ["id" => $id], "*", MUST_EXIST); if (!validate_internal_user_password($user, "Synthetic-Pilot-Only-123!")) { throw new RuntimeException("Synthetic password verification failed"); } if (!get_complete_user_data("username", "qualitystudent", $CFG->mnet_localhost_id)) { throw new RuntimeException("Synthetic account not found in local Moodle host"); } echo "Local synthetic account verified" . PHP_EOL;'
-          php -S 127.0.0.1:8766 -t moodle/public > "$RUNNER_TEMP/moodle-server.log" 2>&1 &
+          cp security/browser-fixtures/session.php moodle/public/local/qualitytest/session.php
+          cp security/browser-fixtures/confidential.php moodle/public/local/qualitytest/confidential.php
+          cp security/browser-fixtures/academic.php moodle/public/local/qualitytest/academic.php
+          test ! -e moodle/public/local/qualitytest/lib.php
+          cp security/browser-fixtures/file-lib.php moodle/public/local/qualitytest/lib.php
+          cp security/browser-fixtures/seed.php moodle/public/local/qualitytest/seed.php
+          php moodle/public/local/qualitytest/seed.php
+          rm moodle/public/local/qualitytest/seed.php
+          php -d opcache.enable_cli=0 -d opcache.enable=0 -S 127.0.0.1:8766 -t moodle/public > "$RUNNER_TEMP/moodle-server.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/moodle-server.pid"
           for attempt in {1..60}; do
             if curl -fsS http://127.0.0.1:8766/login/index.php >/dev/null; then exit 0; fi
             sleep 1
@@ -56,6 +67,186 @@ jobs:
       - name: Test installed Moodle
         working-directory: ux
         run: npx playwright test --config=moodle.config.cjs
+      - name: Controlled HTTP integrity fault probes
+        shell: bash
+        run: |
+          set -euo pipefail
+          installed=moodle/public/local/qualitytest/session.php
+          tmp=$(mktemp -d)
+          cp "$installed" "$tmp/original.php"
+          server_alive() {
+            local status
+            status=$(ps -o stat= -p "$1" 2>/dev/null) || return 1
+            [[ -n "$status" && "$status" != Z* && "$status" != X* ]] && kill -0 "$1" 2>/dev/null
+          }
+          verify_server() {
+            # Only signal the exact disposable PHP server, never an unrelated PID.
+            python3 - "$1" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          args = Path("/proc").joinpath(sys.argv[1], "cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+          expected = [b"-d", b"opcache.enable_cli=0", b"-d", b"opcache.enable=0",
+                      b"-S", b"127.0.0.1:8766", b"-t", b"moodle/public"]
+          if os.path.basename(args[0]) != b"php" or args[1:] != expected:
+              raise SystemExit("Refusing to signal unexpected process")
+          PY
+          }
+          restart_server() {
+            local pid attempt
+            pid=$(cat "$RUNNER_TEMP/moodle-server.pid")
+            [[ "$pid" =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid server PID'; return 1; }
+            if server_alive "$pid"; then
+              verify_server "$pid" || return 1
+              kill -TERM "$pid" || return 1
+              for attempt in {1..100}; do
+                if ! server_alive "$pid"; then break; fi
+                sleep 0.2
+              done
+              if server_alive "$pid"; then
+                echo 'Disposable PHP server exceeded graceful shutdown deadline; forcing stop'
+                ps -o pid,stat,etime -p "$pid" || true
+                verify_server "$pid" || return 1
+                kill -KILL "$pid" || return 1
+                for attempt in {1..25}; do
+                  if ! server_alive "$pid"; then break; fi
+                  sleep 0.2
+                done
+              fi
+              if server_alive "$pid"; then
+                echo 'Previous server did not stop'; return 1
+              fi
+              wait "$pid" 2>/dev/null || true
+            fi
+            # Refuse to start if a stale or unrelated process still owns the port.
+            python3 - <<'PY'
+          import socket
+          with socket.socket() as sock:
+              sock.settimeout(1)
+              if sock.connect_ex(("127.0.0.1", 8766)) == 0:
+                  raise SystemExit("Disposable server port still occupied")
+          PY
+            php -d opcache.enable_cli=0 -d opcache.enable=0 -S 127.0.0.1:8766 -t moodle/public >> "$RUNNER_TEMP/moodle-server.log" 2>&1 &
+            pid=$!
+            echo "$pid" > "$RUNNER_TEMP/moodle-server.pid"
+            for attempt in {1..60}; do
+              if ! server_alive "$pid"; then echo 'Server exited'; return 1; fi
+              if curl --max-time 2 -fsS http://127.0.0.1:8766/login/index.php >/dev/null; then
+                verify_server "$pid"
+                return
+              fi
+              sleep 1
+            done
+            echo 'Server readiness failed'; return 1
+          }
+          # Keep independent originals so a failure between probe selections cannot restore the wrong file.
+          cp moodle/public/local/qualitytest/session.php "$tmp/session.php"
+          cp moodle/public/local/qualitytest/confidential.php "$tmp/confidential.php"
+          cp moodle/public/local/qualitytest/lib.php "$tmp/lib.php"
+          restore_fixtures() {
+            cp "$tmp/session.php" moodle/public/local/qualitytest/session.php
+            cp "$tmp/confidential.php" moodle/public/local/qualitytest/confidential.php
+            cp "$tmp/lib.php" moodle/public/local/qualitytest/lib.php
+            rm -rf "$tmp"
+          }
+          trap restore_fixtures EXIT
+          python3 security/mutate_session_fixture.py "$tmp/original.php" "$installed" missing-key
+          php -l "$installed"
+          restart_server
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Missing session key guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_SESSIONKEY_CHANGED_RECORD' "$tmp/probe.log"
+          python3 security/mutate_session_fixture.py "$tmp/original.php" "$installed" wrong-method
+          php -l "$installed"
+          restart_server
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Missing request method guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_METHOD_CHANGED_RECORD' "$tmp/probe.log"
+          python3 security/mutate_session_fixture.py "$tmp/original.php" "$installed" late-key
+          php -l "$installed"
+          restart_server
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Late session key guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_SESSIONKEY_CHANGED_RECORD' "$tmp/probe.log"
+          cp "$tmp/original.php" "$installed"
+          cmp "$tmp/original.php" "$installed"
+          cmp security/browser-fixtures/session.php "$installed"
+          restart_server
+          (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results")
+          echo 'Three isolated HTTP integrity defects detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
+          installed=moodle/public/local/qualitytest/confidential.php
+          cp "$installed" "$tmp/original.php"
+          python3 - "$installed" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          text = p.read_text()
+          old = "if ((int) $USER->id !== (int) $user->id) {"
+          assert text.count(old) == 1
+          assert "http://127.0.0.1:8766" in text
+          p.write_text(text.replace(old, "if (false) {", 1))
+          PY
+          php -l "$installed"
+          restart_server
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'confidential file ownership and direct URL boundary' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Missing file ownership guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_FILE_CONTENT_DISCLOSED' "$tmp/probe.log"
+          cp "$tmp/original.php" "$installed"
+          cmp security/browser-fixtures/confidential.php "$installed"
+          restart_server
+          (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'confidential file ownership and direct URL boundary' --reporter=list --output="$tmp/results")
+          echo 'Controlled file ownership defect detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
+          installed=moodle/public/local/qualitytest/lib.php
+          cp "$installed" "$tmp/original.php"
+          python3 - "$installed" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          text = p.read_text()
+          old = "if (!array_intersect_key($allowed, $target)) {"
+          assert text.count(old) == 1
+          assert "http://127.0.0.1:8766" in text
+          p.write_text(text.replace(old, "if (false) {", 1))
+          PY
+          php -l "$installed"
+          restart_server
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'standard Moodle file routing respects' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Missing file group guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_ROUTED_FILE_DISCLOSED' "$tmp/probe.log"
+          cp "$tmp/original.php" "$installed"
+          cmp security/browser-fixtures/file-lib.php "$installed"
+          restart_server
+          (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'standard Moodle file routing respects' --reporter=list --output="$tmp/results")
+          echo 'Controlled file group defect detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
+          # Exercise a missing academic release check on the disposable callback only.
+          installed=moodle/public/local/qualitytest/lib.php
+          cp "$installed" "$tmp/original.php"
+          python3 - "$installed" <<'PY'
+          import sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          text = p.read_text()
+          old = "if ($assign->get_grading_status($USER->id) !== ASSIGN_MARKING_WORKFLOW_STATE_RELEASED) {"
+          assert text.count(old) == 1
+          assert "http://127.0.0.1:8766" in text
+          p.write_text(text.replace(old, "if (false) {", 1))
+          PY
+          php -l "$installed"
+          restart_server
+          if (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'academic workflow protects unreleased grades and feedback' --reporter=list --output="$tmp/results") > "$tmp/probe.log" 2>&1; then
+            echo 'Missing academic feedback release guard was not detected'; exit 1
+          fi
+          grep -F 'Error: SECURITY_UNRELEASED_FEEDBACK_DISCLOSED' "$tmp/probe.log"
+          cp "$tmp/original.php" "$installed"
+          cmp security/browser-fixtures/file-lib.php "$installed"
+          restart_server
+          (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'academic workflow protects unreleased grades and feedback' --reporter=list --output="$tmp/results")
+          echo 'Controlled academic feedback release defect detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
       - name: Lighthouse lab diagnostics
         working-directory: ux
         run: node lighthouse-pilot.mjs
@@ -65,7 +256,7 @@ jobs:
       - name: Moodle server diagnostics on failure
         if: failure()
         run: |
-          if [ -f "$RUNNER_TEMP/moodle-server.log" ]; then tail -n 100 "$RUNNER_TEMP/moodle-server.log"; fi
+          if [ -f "$RUNNER_TEMP/moodle-server.log" ]; then tail -n 100 "$RUNNER_TEMP/moodle-server.log" | sed -E 's/(sesskey=)[^&[:space:]]+/\1[redacted]/g'; fi
       - name: Summarise accessibility evidence
         if: always()
         run: python3 ux/accessibility_summary.py
