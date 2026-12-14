@@ -204,7 +204,10 @@ final class assessment_security_test extends \advanced_testcase {
         $flags = $this->extension_state($id);
         $this->setUser($f['student']);
         $assign = $this->assignment($f['activity']);
-        $this->assertArrayNotHasKey(ASSIGN_MARKING_WORKFLOW_STATE_RELEASED, $assign->get_marking_workflow_states_for_current_user());
+        $this->assertArrayNotHasKey(
+            ASSIGN_MARKING_WORKFLOW_STATE_RELEASED,
+            $assign->get_marking_workflow_states_for_current_user()
+        );
         $denied = false;
         try {
             $assign->save_grade($student, (object) ['grade' => 99, 'attemptnumber' => 0]);
