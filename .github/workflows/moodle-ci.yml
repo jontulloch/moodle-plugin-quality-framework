@@ -201,7 +201,35 @@ jobs:
 
       - name: PHPUnit
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.coverage.outputs.phpunit == 'true' }}
-        run: moodle-plugin-ci phpunit --fail-on-warning
+        env:
+          PILOT: ${{ inputs.pilot_negative }}
+          PHP_MATRIX: ${{ matrix.php }}
+          DB_MATRIX: ${{ matrix.database }}
+        run: |
+          if [ "$PILOT" != true ]; then
+            moodle-plugin-ci phpunit --fail-on-warning
+            exit
+          fi
+          mkdir -p dynamic-evidence
+          rm -f junit.xml
+          set +e
+          moodle-plugin-ci phpunit --fail-on-warning --log-junit
+          code=$?
+          set -e
+          python3 source/security/dynamic_phpunit.py \
+            source/security/dynamic-assessments.json junit.xml \
+            "dynamic-evidence/phpunit-$PHP_MATRIX-$DB_MATRIX.json" \
+            "$PHP_MATRIX" "$DB_MATRIX" "$(git -C moodle rev-parse HEAD)" "$code"
+          exit "$code"
+
+      - name: Upload sanitized PHPUnit dynamic evidence
+        if: ${{ always() && inputs.pilot_negative }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dynamic-phpunit-${{ matrix.php }}-${{ matrix.database }}
+          path: dynamic-evidence/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Core privacy checks for this plugin
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

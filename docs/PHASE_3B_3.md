@@ -104,3 +104,8 @@ Three additional PHPUnit cases: administrative configuration-presence response g
 
 ### 3B.3i.1a evidence catalogue and contract
 Versioned catalogue maps 34 named PHPUnit fixture methods and seven named installed browser tests to objectives, expected outcomes and limitations. Execution schema defines revision/run/attempt/environment and individual result status. Catalogue is not execution evidence; no results are generated or inferred by this increment. Controlled probes, actual structured capture, completeness/provenance validation and reporting follow. No enforcement or budget changes.
+
+3B.3i.1a CI 49335035990 passed all 11 jobs; catalogue/schema are definitions, not execution evidence.
+
+### 3B.3i.1b normal PHPUnit execution capture
+Pilot-only existing normal PHPUnit command adds upstream supported --log-junit (fixed workspace junit.xml). Extract named cases before any mutation probes, record exact run/attempt/checkout revision and Moodle git revision, matrix and bounded status messages. Missing, duplicate, skipped, assertion-free or nonzero suite evidence cannot pass. Upload only sanitized JSON per cell, never raw XML; normal exit code preserved. Parser unit tests run in existing security job. Evidence completeness enforcement, report integration, exact patch versions and browser/probe capture follow; no existing thresholds relaxed. CI pending.
