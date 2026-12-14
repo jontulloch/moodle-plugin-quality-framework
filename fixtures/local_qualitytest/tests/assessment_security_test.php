@@ -383,4 +383,79 @@ final class assessment_security_test extends \advanced_testcase {
         $this->assertEquals($criterionbefore, $DB->get_records('gradingform_rubric_criteria', [], 'id'));
         $this->assertEquals($levelbefore, $DB->get_records('gradingform_rubric_levels', [], 'id'));
     }
+
+    /**
+     * Reject missing and foreign rubric levels using native validation.
+     */
+    public function test_rubric_selection_integrity(): void {
+        global $CFG, $DB;
+        $f = $this->fixture();
+        require_once($CFG->dirroot . '/grade/grading/lib.php');
+        $generator = $this->getDataGenerator()->get_plugin_generator('gradingform_rubric');
+        $local = $generator->get_test_rubric($f['context'], 'mod_assign', 'submission');
+        $foreigncontext = \context_module::instance($f['foreign']->cmid);
+        $foreign = $generator->get_test_rubric($foreigncontext, 'mod_assign', 'submission');
+        $assign = $this->assignment($f['activity']);
+        $grade = $assign->get_user_grade($f['student']->id, true, 0);
+        $this->setUser($f['teacher']);
+        $instance = $local->get_or_create_instance(0, $f['teacher']->id, $grade->id);
+        $valid = $generator->get_test_form_data($local, $grade->id, 2, 'Synthetic', 1, 'Synthetic');
+        $this->assertTrue($instance->validate_grading_element($valid));
+        $criterionid = array_key_first($valid['criteria']);
+        $invalid = $valid;
+        unset($invalid['criteria'][$criterionid]);
+        $before = $DB->get_records('gradingform_rubric_fillings', [], 'id');
+        $this->assertFalse($instance->validate_grading_element($invalid));
+        $foreigncriteria = $foreign->get_definition()->rubric_criteria;
+        $foreigncriterion = reset($foreigncriteria);
+        $invalid = $valid;
+        $invalid['criteria'][$criterionid]['levelid'] = array_key_first($foreigncriterion['levels']);
+        $this->assertFalse($instance->validate_grading_element($invalid));
+        $this->assertEquals($before, $DB->get_records('gradingform_rubric_fillings', [], 'id'));
+        $this->assertTrue($instance->validate_grading_element($valid));
+    }
+
+    /**
+     * Native Assignment grade saving respects gradebook overrides and locks.
+     */
+    public function test_gradebook_protected_values(): void {
+        global $CFG, $DB;
+        $f = $this->fixture();
+        require_once($CFG->libdir . '/gradelib.php');
+        $student = $f['student']->id;
+        $assign = $this->assignment($f['activity']);
+        $assign->get_user_submission($student, true, 0);
+        $this->setUser($f['teacher']);
+        $assign = $this->assignment($f['activity']);
+        $data = (object) ['grade' => 65, 'attemptnumber' => 0, 'sendstudentnotifications' => false];
+        $this->assertTrue($assign->save_grade($student, $data));
+        $this->assertEquals(65, $assign->get_user_grade($student, false, 0)->grade);
+        $item = \grade_item::fetch([
+            'courseid' => $f['course']->id,
+            'itemtype' => 'mod',
+            'itemmodule' => 'assign',
+            'iteminstance' => $f['activity']->id,
+        ]);
+        $this->assertNotFalse($item);
+        $book = \grade_grade::fetch(['itemid' => $item->id, 'userid' => $student]);
+        $this->assertNotFalse($book);
+        // Trusted setup represents an existing gradebook override, not a permission check.
+        $book->finalgrade = 81;
+        $book->update();
+        $this->assertTrue($book->set_overridden(true));
+        $this->assertTrue($this->assignment($f['activity'])->grading_disabled($student));
+        $data->grade = 99;
+        $this->assertTrue($this->assignment($f['activity'])->save_grade($student, $data));
+        $this->assertEquals(65, $this->assignment($f['activity'])->get_user_grade($student, false, 0)->grade);
+        $this->assertEquals(81, $DB->get_field('grade_grades', 'finalgrade', ['id' => $book->id]));
+        // Isolate lock from override using trusted fixture state.
+        $book = \grade_grade::fetch(['id' => $book->id]);
+        $book->set_overridden(false, false);
+        $book->locked = time();
+        $book->update();
+        $this->assertTrue($this->assignment($f['activity'])->grading_disabled($student));
+        $this->assertTrue($this->assignment($f['activity'])->save_grade($student, $data));
+        $this->assertEquals(65, $this->assignment($f['activity'])->get_user_grade($student, false, 0)->grade);
+        $this->assertEquals(81, $DB->get_field('grade_grades', 'finalgrade', ['id' => $book->id]));
+    }
 }
