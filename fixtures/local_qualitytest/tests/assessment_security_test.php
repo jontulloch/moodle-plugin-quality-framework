@@ -223,4 +223,140 @@ final class assessment_security_test extends \advanced_testcase {
             $this->assignment($f['activity'])->get_marking_workflow_states_for_current_user()
         );
     }
+
+    /**
+     * Reopen only with grading permission and preserve prior attempts.
+     */
+    public function test_attempt_integrity(): void {
+        global $DB;
+        $f = $this->fixture(['maxattempts' => 2]);
+        $id = $f['activity']->id;
+        $student = $f['student']->id;
+        $assign = $this->assignment($f['activity']);
+        $original = $assign->get_user_submission($student, true, 0);
+        $peer = $assign->get_user_submission($f['peer']->id, true, 0);
+        $grade = $assign->get_user_grade($student, true, 0);
+        $before = $DB->get_records('assign_submission', ['assignment' => $id], 'id');
+        $this->setUser($f['student']);
+        $denied = false;
+        try {
+            $this->assignment($f['activity'])->add_attempt($student);
+        } catch (\required_capability_exception $e) {
+            $denied = true;
+        }
+        $this->assertEquals($before, $DB->get_records('assign_submission', ['assignment' => $id], 'id'));
+        $this->assertTrue($denied);
+        $this->setUser($f['teacher']);
+        $assign = $this->assignment($f['activity']);
+        $this->assertTrue($assign->add_attempt($student));
+        $latest = $assign->get_user_submission($student, false);
+        $this->assertEquals(1, $latest->attemptnumber);
+        $this->assertEquals(ASSIGN_SUBMISSION_STATUS_REOPENED, $latest->status);
+        $this->assertNotEquals($original->id, $latest->id);
+        $original->latest = 0;
+        $this->assertEquals($original, $DB->get_record('assign_submission', ['id' => $original->id]));
+        $this->assertEquals($peer, $DB->get_record('assign_submission', ['id' => $peer->id]));
+        $this->assertEquals($grade, $DB->get_record('assign_grades', ['id' => $grade->id]));
+        $after = $DB->get_records('assign_submission', ['assignment' => $id], 'id');
+        $this->assertFalse($assign->add_attempt($student));
+        $this->assertEquals($after, $DB->get_records('assign_submission', ['assignment' => $id], 'id'));
+    }
+
+    /**
+     * Granting an extension emits an event attributed to the correct actors.
+     */
+    public function test_extension_audit_event(): void {
+        $f = $this->fixture();
+        $this->setUser($f['teacher']);
+        $sink = $this->redirectEvents();
+        try {
+            $this->assertTrue($this->assignment($f['activity'])->save_user_extension(
+                $f['student']->id,
+                $f['due'] + DAYSECS
+            ));
+            $events = array_values(array_filter(
+                $sink->get_events(),
+                static fn($event) => $event instanceof \mod_assign\event\extension_granted
+            ));
+            $this->assertCount(1, $events);
+            $this->assertEquals($f['teacher']->id, $events[0]->userid);
+            $this->assertEquals($f['student']->id, $events[0]->relateduserid);
+            $this->assertEquals($f['context']->id, $events[0]->contextid);
+            $this->assertEquals($f['activity']->id, $events[0]->objectid);
+            $sink->clear();
+            $this->setUser($f['student']);
+            $denied = false;
+            try {
+                $this->assignment($f['activity'])->save_user_extension($f['student']->id, $f['due'] + 2 * DAYSECS);
+            } catch (\required_capability_exception $e) {
+                $denied = true;
+            }
+            $this->assertTrue($denied);
+            $this->assertEmpty(array_filter(
+                $sink->get_events(),
+                static fn($event) => $event instanceof \mod_assign\event\extension_granted
+            ));
+        } finally {
+            $sink->close();
+        }
+    }
+
+    /**
+     * Example guarded rubric update, mirroring the native editor capability.
+     *
+     * @param \context_module $context Target activity.
+     * @param string $name New definition name.
+     */
+    private function rename_rubric(\context_module $context, string $name): void {
+        require_capability('moodle/grade:managegradingforms', $context);
+        $controller = get_grading_manager($context, 'mod_assign', 'submission')->get_controller('rubric');
+        $definition = $controller->get_definition_for_editing();
+        $definition->name = $name;
+        $controller->update_definition($definition);
+    }
+
+    /**
+     * Rubric changes require permission and remain scoped to the selected activity.
+     */
+    public function test_rubric_definition_boundary(): void {
+        global $CFG, $DB;
+        $f = $this->fixture();
+        require_once($CFG->dirroot . '/grade/grading/lib.php');
+        $generator = $this->getDataGenerator()->get_plugin_generator('gradingform_rubric');
+        $foreigncontext = \context_module::instance($f['foreign']->cmid);
+        $criteria = ['Evidence' => ['Not demonstrated' => 0, 'Demonstrated' => 4]];
+        $local = $generator->create_instance(
+            $f['context'], 'mod_assign', 'submission', 'Local rubric', 'Synthetic', $criteria
+        );
+        $foreign = $generator->create_instance(
+            $foreigncontext, 'mod_assign', 'submission', 'Foreign rubric', 'Synthetic', $criteria
+        );
+        $localid = $local->get_definition()->id;
+        $foreignid = $foreign->get_definition()->id;
+        $before = $DB->get_records('grading_definitions', [], 'id');
+        $criterionbefore = $DB->get_records('gradingform_rubric_criteria', [], 'id');
+        $levelbefore = $DB->get_records('gradingform_rubric_levels', [], 'id');
+        $this->setUser($f['student']);
+        $denied = false;
+        try {
+            $this->rename_rubric($f['context'], 'Unauthorized');
+        } catch (\required_capability_exception $e) {
+            $denied = true;
+        }
+        $this->assertEquals($before, $DB->get_records('grading_definitions', [], 'id'), 'SECURITY_RUBRIC_CHANGED');
+        $this->assertTrue($denied);
+        $this->setUser($f['teacher']);
+        $this->rename_rubric($f['context'], 'Authorized');
+        $this->assertEquals('Authorized', $DB->get_field('grading_definitions', 'name', ['id' => $localid]));
+        $denied = false;
+        try {
+            $this->rename_rubric($foreigncontext, 'Unauthorized foreign');
+        } catch (\required_capability_exception $e) {
+            $denied = true;
+        }
+        $this->assertEquals($before[$foreignid], $DB->get_record('grading_definitions', ['id' => $foreignid]));
+        $this->assertTrue($denied);
+        $this->assertEquals($criterionbefore, $DB->get_records('gradingform_rubric_criteria', [], 'id'));
+        $this->assertEquals($levelbefore, $DB->get_records('gradingform_rubric_levels', [], 'id'));
+    }
 }
