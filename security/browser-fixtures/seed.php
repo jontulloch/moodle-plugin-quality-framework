@@ -123,7 +123,10 @@ foreach (['owner' => $student, 'peer' => $peer] as $label => $actor) {
     $flags = $assign->get_user_flags($actor->id, true);
     $flags->workflowstate = ASSIGN_MARKING_WORKFLOW_STATE_READYFORRELEASE;
     $assign->update_user_flags($flags);
-    $mapping = $assign->get_uniqueid_for_user($actor->id);
+    $mapping = (int) $assign->get_uniqueid_for_user($actor->id);
+    if ($mapping <= 0 || (int) $assign->get_user_id_for_uniqueid($mapping) !== (int) $actor->id) {
+        throw new RuntimeException('Synthetic participant mapping verification failed');
+    }
     get_file_storage()->create_file_from_string([
         'contextid' => $academiccontext->id, 'component' => 'local_qualitytest', 'filearea' => 'releasedfeedback',
         'itemid' => $submission->id, 'filepath' => '/', 'filename' => 'academic.txt', 'userid' => $actor->id,

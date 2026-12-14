@@ -38,10 +38,11 @@ if (isguestuser() || !is_enrolled($context, $USER, '', true) || !has_capability(
     http_response_code(403);
     exit;
 }
-$mapping = required_param('participant', PARAM_INT);
+$mapping = (int) required_param('participant', PARAM_INT);
 $assign = new \assign($context, $cm, $course);
 $userid = $assign->get_user_id_for_uniqueid($mapping);
-if (!$userid || !in_array($mapping, [$manifest['owner']['mapping'], $manifest['peer']['mapping']], true)) {
+$allowedmappings = [(int) $manifest['owner']['mapping'], (int) $manifest['peer']['mapping']];
+if (!$userid || $mapping <= 0 || !in_array($mapping, $allowedmappings, true)) {
     http_response_code(404);
     exit;
 }
