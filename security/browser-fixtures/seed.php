@@ -105,3 +105,37 @@ foreach ($targets as $label => [$assignment, $actor]) {
     $manifest[$label] = ['context' => $context->id, 'item' => $id, 'hash' => $file->get_contenthash()];
 }
 file_put_contents($CFG->dataroot . '/quality-file-manifest.json', json_encode($manifest));
+
+
+// Separate assessment for release and anonymous response tests.
+require_once($CFG->dirroot . '/mod/assign/locallib.php');
+$academic = $generator->create_module('assign', [
+    'course' => $course->id, 'markingworkflow' => 1, 'blindmarking' => 1, 'grade' => 100,
+]);
+$academiccontext = \context_module::instance($academic->cmid);
+$assign = new \assign($academiccontext, null, null);
+$academicmanifest = ['cmid' => $academic->cmid, 'context' => $academiccontext->id];
+foreach (['owner' => $student, 'peer' => $peer] as $label => $actor) {
+    $submission = $assign->get_user_submission($actor->id, true, 0);
+    $grade = $assign->get_user_grade($actor->id, true, 0);
+    $grade->grade = $label === 'owner' ? 73 : 84;
+    $DB->update_record('assign_grades', $grade);
+    $flags = $assign->get_user_flags($actor->id, true);
+    $flags->workflowstate = ASSIGN_MARKING_WORKFLOW_STATE_READYFORRELEASE;
+    $assign->update_user_flags($flags);
+    $mapping = $assign->get_uniqueid_for_user($actor->id);
+    get_file_storage()->create_file_from_string([
+        'contextid' => $academiccontext->id, 'component' => 'local_qualitytest', 'filearea' => 'releasedfeedback',
+        'itemid' => $submission->id, 'filepath' => '/', 'filename' => 'academic.txt', 'userid' => $actor->id,
+    ], 'SYNTHETIC-ACADEMIC-' . $label);
+    $academicmanifest[$label] = ['item' => $submission->id, 'mapping' => $mapping,
+        'identity' => $actor->username];
+}
+// A separate editing teacher is permitted to release; the existing grader cannot.
+$releaser = $generator->create_user(['username' => 'qualityreleaser', 'password' => 'Synthetic-Release-Only-123!']);
+update_internal_user_password($releaser, 'Synthetic-Release-Only-123!');
+$generator->enrol_user($releaser->id, $course->id, 'editingteacher');
+foreach (['mod/assign:releasegrades', 'mod/assign:managegrades', 'mod/assign:revealidentities'] as $capability) {
+    assign_capability($capability, CAP_PROHIBIT, $role, $academiccontext->id, true);
+}
+file_put_contents($CFG->dataroot . '/quality-academic-manifest.json', json_encode($academicmanifest));

@@ -38,7 +38,7 @@ defined('MOODLE_INTERNAL') || die();
 function local_qualitytest_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, $options = []) {
     global $CFG, $USER, $DB;
     if ($CFG->wwwroot !== 'http://127.0.0.1:8766' || $context->contextlevel !== CONTEXT_MODULE ||
-            !$cm || $cm->modname !== 'assign' || $filearea !== 'routedfeedback' || count($args) !== 2) {
+            !$cm || $cm->modname !== 'assign' || !in_array($filearea, ['routedfeedback', 'releasedfeedback'], true) || count($args) !== 2) {
         return false;
     }
     require_login($course, false, $cm);
@@ -46,7 +46,8 @@ function local_qualitytest_pluginfile($course, $cm, $context, $filearea, $args, 
         return false;
     }
     $submission = $DB->get_record('assign_submission', ['id' => (int) $args[0]]);
-    if (!$submission || (int) $submission->assignment !== (int) $cm->instance || $args[1] !== 'routed.txt') {
+    $filename = $filearea === 'releasedfeedback' ? 'academic.txt' : 'routed.txt';
+    if (!$submission || (int) $submission->assignment !== (int) $cm->instance || $args[1] !== $filename) {
         return false;
     }
     if ((int) $submission->userid !== (int) $USER->id) {
@@ -62,7 +63,17 @@ function local_qualitytest_pluginfile($course, $cm, $context, $filearea, $args, 
             }
         }
     }
-    $file = get_file_storage()->get_file($context->id, 'local_qualitytest', $filearea, $submission->id, '/', 'routed.txt');
+    if ($filearea === 'releasedfeedback') {
+        require_once($CFG->dirroot . '/mod/assign/locallib.php');
+        $assign = new \assign($context, $cm, $course);
+        if ((int) $submission->userid !== (int) $USER->id) {
+            return false;
+        }
+        if ($assign->get_grading_status($USER->id) !== ASSIGN_MARKING_WORKFLOW_STATE_RELEASED) {
+            return false;
+        }
+    }
+    $file = get_file_storage()->get_file($context->id, 'local_qualitytest', $filearea, $submission->id, '/', $filename);
     if (!$file || $file->is_directory()) {
         return false;
     }

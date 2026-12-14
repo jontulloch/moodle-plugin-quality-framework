@@ -247,3 +247,69 @@ test('standard Moodle file routing respects course activity and group boundaries
         for (const c of contexts) await c.close();
     }
 });
+
+test('academic workflow protects unreleased grades and feedback', async ({browser}) => {
+    const fs = require('node:fs');
+    const m = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/moodledata/quality-academic-manifest.json','utf8'));
+    const contexts = [];
+    const actor = async (username,password) => {
+        const c = await browser.newContext({baseURL:base,storageState:empty});
+        contexts.push(c);
+        const p = await c.newPage();
+        await login(p,username,password);
+        return p;
+    };
+    const academic = '/local/qualitytest/academic.php';
+    const params = t => ({participant:t.mapping});
+    const file = t => '/pluginfile.php?file='+encodeURIComponent('/'+m.context+'/local_qualitytest/releasedfeedback/'+t.item+'/academic.txt');
+    const read = async (p,t) => {
+        const r = await p.request.get(academic,{params:params(t)});
+        expect(r.status()).toBe(200);
+        return r.json();
+    };
+    const blocked = async (p,t) => {
+        const r = await p.request.get(file(t),{maxRedirects:0});
+        expect(!(await r.text()).includes('SYNTHETIC-ACADEMIC-'),'SECURITY_UNRELEASED_FEEDBACK_DISCLOSED').toBe(true);
+        expect([302,303,403,404].includes(r.status())).toBe(true);
+    };
+    const transition = async (p,t,state,token) => p.request.post(academic,{
+        form:{participant:t.mapping,state,sesskey:token},maxRedirects:0,
+    });
+    try {
+        const a = await actor('qualitystudent','Synthetic-Pilot-Only-123!');
+        const b = await actor('qualitypeer','Synthetic-Peer-Only-123!');
+        const grader = await actor('qualitygrader','Synthetic-Grader-Only-123!');
+        const releaser = await actor('qualityreleaser','Synthetic-Release-Only-123!');
+        const rk = await key(releaser);
+        // Normalize state before every positive or mutation run; peer remains withheld.
+        for (const target of [m.owner,m.peer]) {
+            expect((await transition(releaser,target,'inreview',rk)).status()).toBe(200);
+        }
+        expect(await read(a,m.owner),'SECURITY_UNRELEASED_GRADE_DISCLOSED').toEqual({available:false});
+        expect(await read(b,m.peer)).toEqual({available:false});
+        await blocked(a,m.owner);
+        await blocked(b,m.peer);
+        const marker = await read(grader,m.owner);
+        expect(marker).toEqual({available:true,participant:m.owner.mapping,grade:73});
+        expect(JSON.stringify(marker).includes(m.owner.identity),'SECURITY_ANONYMOUS_IDENTITY_DISCLOSED').toBe(false);
+        expect((await transition(a,m.owner,'released',await key(a))).status()).toBe(403);
+        expect((await transition(grader,m.owner,'released',await key(grader))).status()).toBe(403);
+        expect(await read(a,m.owner)).toEqual({available:false});
+        await blocked(a,m.owner);
+        expect((await transition(releaser,m.owner,'released',rk)).status()).toBe(200);
+        expect(await read(a,m.owner)).toEqual({available:true,participant:m.owner.mapping,grade:73});
+        const feedback = await a.request.get(file(m.owner));
+        expect(feedback.status()).toBe(200);
+        expect(await feedback.text()).toBe('SYNTHETIC-ACADEMIC-owner');
+        expect((await b.request.get(academic,{params:params(m.owner),maxRedirects:0})).status()).toBe(404);
+        await blocked(b,m.owner);
+        expect(await read(b,m.peer)).toEqual({available:false});
+        await blocked(b,m.peer);
+        expect((await transition(releaser,m.owner,'inreview',rk)).status()).toBe(200);
+        expect(await read(a,m.owner)).toEqual({available:false});
+        await blocked(a,m.owner);
+        expect((await read(grader,m.owner)).grade).toBe(73);
+    } finally {
+        for (const c of contexts) await c.close();
+    }
+});
