@@ -77,3 +77,5 @@ Native rubric instance validation accepts complete valid selections, rejects mis
 
 ### 3B.3h.1 external function contract pilot
 Three PHPUnit tests in external_contract_test.php exercise Moodle external_api validation, explicit context restriction, course update capability, authorized course summary change, invalid input and denied operation record preservation, return schema filtering and rejection of malformed response. Example private operation is not registered as a web service; no service tokens, HTTP transport, real credentials or external requests. Does not establish authentication transport or plugin-specific integration coverage. CI pending. No quality threshold changes.
+
+3B.3h.1 initial CI 49283390248: installed browser and static checks passed, all four technical jobs failed PHPUnit. Inspected PostgreSQL cells each ran 23 tests/177 assertions, one error in response validation: native Moodle threw core\\exception\\invalid_response_exception as expected, but test imported core_external\\invalid_response_exception. Correct exception namespace; retain exact rejection and response filtering assertions. CI pending.
