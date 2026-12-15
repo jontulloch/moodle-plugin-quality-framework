@@ -11,15 +11,25 @@ def command(args, cwd=None):
     return subprocess.check_output(args, cwd=cwd, text=True, timeout=30).strip()
 
 
-def collect(root, database, browser=False):
-    # Read only version information; never export Moodle configuration or credentials.
-    php = command(["php", "-r", "echo PHP_VERSION;"])
+def moodle_version(root):
+    """Read literal core release/build assignments without executing PHP."""
     source = root / "public/version.php"
     if not source.is_file():
         source = root / "version.php"
-    moodle = json.loads(command(["php", "-r",
-        'define("MOODLE_INTERNAL", true); require $argv[1]; echo json_encode(["release"=>$release,"build"=>(string)$version]);',
-        str(source.resolve())]))
+    if source.stat().st_size > 65536:
+        raise ValueError("Oversized Moodle version source")
+    text = source.read_text(encoding="utf-8")
+    release = re.findall(r"(?m)^\s*\$release\s*=\s*(['\"])([^'\"]+)\1\s*;", text)
+    build = re.findall(r"(?m)^\s*\$version\s*=\s*(\d{10}(?:\.\d+)?)\s*;", text)
+    if len(release) != 1 or len(build) != 1:
+        raise ValueError("Missing or ambiguous Moodle release/build")
+    return {"release": release[0][1], "build": build[0]}
+
+
+def collect(root, database, browser=False):
+    # Read only version information; never export Moodle configuration or credentials.
+    php = command(["php", "-r", "echo PHP_VERSION;"])
+    moodle = moodle_version(root)
     if database == "pgsql":
         server = command(["php", "-r",
             '$c=pg_connect("host=127.0.0.1 port=5432 dbname=postgres user=postgres"); echo pg_parameter_status($c,"server_version");'])
@@ -82,5 +92,5 @@ if __name__ == "__main__":
     try:
         value = collect(Path(root), db, runner == "playwright")
         path.write_text(json.dumps(value) + "\n")
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
-        print("Runtime evidence unavailable; advisory validation will require review")
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+        print("Runtime evidence unavailable (" + type(exc).__name__ + "); advisory validation will require review")
