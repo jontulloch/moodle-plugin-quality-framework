@@ -90,6 +90,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          journal="$RUNNER_TEMP/dynamic-browser-probes/events.txt"
+          mkdir -p "$(dirname "$journal")"
+          : > "$journal"
           installed=moodle/public/local/qualitytest/session.php
           tmp=$(mktemp -d)
           cp "$installed" "$tmp/original.php"
@@ -176,6 +179,7 @@ jobs:
             echo 'Missing session key guard was not detected'; exit 1
           fi
           grep -F 'Error: SECURITY_SESSIONKEY_CHANGED_RECORD' "$tmp/probe.log"
+          printf '%s\n' 'detected:missing-key' >> "$journal"
           python3 security/mutate_session_fixture.py "$tmp/original.php" "$installed" wrong-method
           php -l "$installed"
           restart_server
@@ -183,6 +187,7 @@ jobs:
             echo 'Missing request method guard was not detected'; exit 1
           fi
           grep -F 'Error: SECURITY_METHOD_CHANGED_RECORD' "$tmp/probe.log"
+          printf '%s\n' 'detected:wrong-method' >> "$journal"
           python3 security/mutate_session_fixture.py "$tmp/original.php" "$installed" late-key
           php -l "$installed"
           restart_server
@@ -190,11 +195,15 @@ jobs:
             echo 'Late session key guard was not detected'; exit 1
           fi
           grep -F 'Error: SECURITY_SESSIONKEY_CHANGED_RECORD' "$tmp/probe.log"
+          printf '%s\n' 'detected:late-key' >> "$journal"
           cp "$tmp/original.php" "$installed"
           cmp "$tmp/original.php" "$installed"
           cmp security/browser-fixtures/session.php "$installed"
           restart_server
           (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'request integrity fault probe controls' --reporter=list --output="$tmp/results")
+          printf '%s\n' 'restored:missing-key' >> "$journal"
+          printf '%s\n' 'restored:wrong-method' >> "$journal"
+          printf '%s\n' 'restored:late-key' >> "$journal"
           echo 'Three isolated HTTP integrity defects detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
           installed=moodle/public/local/qualitytest/confidential.php
           cp "$installed" "$tmp/original.php"
@@ -214,10 +223,12 @@ jobs:
             echo 'Missing file ownership guard was not detected'; exit 1
           fi
           grep -F 'Error: SECURITY_FILE_CONTENT_DISCLOSED' "$tmp/probe.log"
+          printf '%s\n' 'detected:file-owner' >> "$journal"
           cp "$tmp/original.php" "$installed"
           cmp security/browser-fixtures/confidential.php "$installed"
           restart_server
           (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'confidential file ownership and direct URL boundary' --reporter=list --output="$tmp/results")
+          printf '%s\n' 'restored:file-owner' >> "$journal"
           echo 'Controlled file ownership defect detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
           installed=moodle/public/local/qualitytest/lib.php
           cp "$installed" "$tmp/original.php"
@@ -237,10 +248,12 @@ jobs:
             echo 'Missing file group guard was not detected'; exit 1
           fi
           grep -F 'Error: SECURITY_ROUTED_FILE_DISCLOSED' "$tmp/probe.log"
+          printf '%s\n' 'detected:file-group' >> "$journal"
           cp "$tmp/original.php" "$installed"
           cmp security/browser-fixtures/file-lib.php "$installed"
           restart_server
           (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'standard Moodle file routing respects' --reporter=list --output="$tmp/results")
+          printf '%s\n' 'restored:file-group' >> "$journal"
           echo 'Controlled file group defect detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
           # Exercise a missing academic release check on the disposable callback only.
           installed=moodle/public/local/qualitytest/lib.php
@@ -261,11 +274,29 @@ jobs:
             echo 'Missing academic feedback release guard was not detected'; exit 1
           fi
           grep -F 'Error: SECURITY_UNRELEASED_FEEDBACK_DISCLOSED' "$tmp/probe.log"
+          printf '%s\n' 'detected:feedback-release' >> "$journal"
           cp "$tmp/original.php" "$installed"
           cmp security/browser-fixtures/file-lib.php "$installed"
           restart_server
           (cd ux && npx playwright test --config=moodle.config.cjs --project=session-security --grep 'academic workflow protects unreleased grades and feedback' --reporter=list --output="$tmp/results")
+          printf '%s\n' 'restored:feedback-release' >> "$journal"
           echo 'Controlled academic feedback release defect detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Summarise controlled browser probe evidence
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/dynamic-browser-probes"
+          python3 security/dynamic_browser_probes.py \
+            "$RUNNER_TEMP/dynamic-browser-probes/events.txt" \
+            "$RUNNER_TEMP/dynamic-browser-probes/evidence.json" \
+            "$(git -C moodle rev-parse HEAD)"
+      - name: Upload sanitized browser probe evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dynamic-browser-probes
+          path: ${{ runner.temp }}/dynamic-browser-probes/evidence.json
+          retention-days: 7
+          if-no-files-found: warn
       - name: Lighthouse lab diagnostics
         working-directory: ux
         run: node lighthouse-pilot.mjs
