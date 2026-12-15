@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 from dependency_packages import collect_packages
 from dependency_references import collect_references
+from dependency_classification import classify_observations
 
 MAX_FILES = 1000
 MAX_BYTES = 2_000_000
@@ -75,16 +76,17 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    result = {"schemaVersion": 3, "scope": "tracked checkout discovery and supported package extraction",
+    result = {"schemaVersion": 4, "scope": "tracked checkout discovery and supported package extraction",
               "testedRevision": os.getenv("GITHUB_SHA", ""),
               "runId": os.getenv("GITHUB_RUN_ID", ""),
               "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""),
-              "status": "Review required", "records": [], "packages": [], "extraction": [], "references": [], "referenceExtraction": []}
+              "status": "Review required", "records": [], "packages": [], "extraction": [], "references": [], "referenceExtraction": [], "classificationSummary": {}}
     try:
         result["records"] = classify(args.root.resolve(), tracked(args.root))
         result["status"] = "Discovery complete"
         result["packages"], result["extraction"] = collect_packages(args.root.resolve(), result["records"], MAX_BYTES)
         result["references"], result["referenceExtraction"] = collect_references(args.root.resolve(), result["records"], MAX_BYTES)
+        result["classificationSummary"] = classify_observations(result["records"], result["packages"], result["extraction"], result["references"])
     except (OSError, ValueError, subprocess.SubprocessError):
         result["status"] = "Review required"
         result["reason"] = "Discovery failed or exceeded limits"
@@ -95,6 +97,7 @@ def main():
           sum(item["status"] == "Review required" for item in result["extraction"]), "sources require review")
     print("Reference extraction:", len(result["references"]), "candidate observations;",
           len(result["referenceExtraction"]), "sources require review")
+    print("Classification:", json.dumps(result["classificationSummary"].get("relationshipCounts", {}), sort_keys=True))
     return 0
 
 

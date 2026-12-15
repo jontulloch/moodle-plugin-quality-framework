@@ -5,6 +5,7 @@ from pathlib import Path
 from dependency_inventory import classify
 from dependency_packages import extract, collect_packages
 from dependency_references import extract_references, collect_references
+from dependency_classification import classify_observations
 import json
 
 
@@ -140,6 +141,56 @@ class InventoryTest(unittest.TestCase):
             rows, coverage = collect_references(root, classify(root, ["yarn.lock"]), 1000)
             self.assertEqual([], rows)
             self.assertEqual("Review required", coverage[0]["status"])
+
+
+    def test_relationship_candidates_and_scope(self):
+        manifest = "ux/package.json"
+        lock = "ux/package-lock.json"
+        declarations, _ = extract(manifest, "npm", '{"devDependencies":{"example":"^1.0"}}')
+        locked, _ = extract(lock, "npm", json.dumps({"lockfileVersion": 3, "packages": {
+            "": {}, "node_modules/example": {"version": "1.2", "dev": True},
+            "node_modules/child": {"version": "2.0"},
+            "node_modules/child/node_modules/example": {"version": "1.1"}}}))
+        rows = declarations + locked
+        records = [{"kind": "manifest", "path": manifest, "lockCandidates": [lock]}]
+        coverage = [{"source": s, "status": "Extracted"} for s in (manifest, lock)]
+        summary = classify_observations(records, rows, coverage, [])
+        self.assertEqual(["direct-declared", "direct-candidate", "indirect-candidate", "unknown"],
+                         [r["classification"]["relationship"] for r in rows])
+        self.assertEqual("development", rows[0]["classification"]["scope"])
+        self.assertEqual("runtime-or-shared", rows[2]["classification"]["scope"])
+        self.assertTrue(all(r["classification"]["deployment"] == "unverified" for r in rows))
+        self.assertEqual(4, summary["observationCount"])
+
+    def test_uncertain_pair_is_not_indirect(self):
+        manifest = "composer.json"
+        lock = "composer.lock"
+        rows, _ = extract(lock, "composer", '{"packages":[{"name":"vendor/lib","version":"1.2.3"}],"packages-dev":[]}')
+        records = [{"kind": "manifest", "path": manifest, "lockCandidates": [lock]}]
+        coverage = [{"source": manifest, "status": "Review required"}, {"source": lock, "status": "Extracted"}]
+        classify_observations(records, rows, coverage, [])
+        self.assertEqual("unknown", rows[0]["classification"]["relationship"])
+
+    def test_python_and_reference_classification(self):
+        rows, _ = extract("requirements.txt", "python", "semgrep==1.188.0\n")
+        refs, _ = extract_references("version.php", "$plugin->requires = 2026042000;")
+        summary = classify_observations([], rows, [], refs)
+        self.assertEqual("unknown", rows[0]["classification"]["relationship"])
+        self.assertEqual("platform-requirement", refs[0]["classification"]["scope"])
+        self.assertEqual("reference-candidate", refs[0]["classification"]["relationship"])
+        self.assertEqual(2, sum(summary["scopeCounts"].values()))
+
+    def test_composer_platform_and_pair(self):
+        manifest = "composer.json"
+        lock = "composer.lock"
+        declared, _ = extract(manifest, "composer", '{"require":{"php":">=8.3","vendor/lib":"^1.0"}}')
+        locked, _ = extract(lock, "composer", '{"packages":[{"name":"vendor/lib","version":"1.2"},{"name":"vendor/child","version":"2.0"}],"packages-dev":[]}')
+        records = [{"kind":"manifest", "path":manifest, "lockCandidates":[lock]}]
+        coverage = [{"source":s,"status":"Extracted"} for s in (manifest,lock)]
+        rows = declared + locked
+        classify_observations(records, rows, coverage, [])
+        self.assertEqual(["not-applicable", "direct-declared", "direct-candidate", "indirect-candidate"],
+                         [r["classification"]["relationship"] for r in rows])
 
 
 if __name__ == "__main__":

@@ -54,3 +54,9 @@ Schema v3 adds separate references and referenceExtraction arrays. Extract liter
 
 
 3B.4b.3a run 49569922235 (#86) failed: the local-workflow candidate matched its dedicated pattern but was subsequently rejected by SAFE_NAME because the normalized path begins with .github. The same regression failed in both security and dependency jobs; missing security evidence then blocked the consolidated gate. Correct with a dedicated bounded local-workflow name pattern shared by recognition and validation; retain all other name restrictions. Add assertions for normalized path, unknown resolved version, and rejection of traversal, nested, hidden and out-of-scope paths. No test or gate relaxed. CI pending.
+
+
+3B.4b.3a verified run 49572953476 (#87): 11/11 jobs, 11 inventory regression tests, 13 file indicators, six package observations, 34 reference candidates and 11 reference sources requiring review, artifact 16896297040, seven mandatory dynamic artifacts Pass.
+
+### 3B.4b.3b conservative relationship and scope classification
+Schema v4 adds classification per package/reference and aggregate counts. Explicit npm/Composer manifest requirements are direct-declared; supported lock observations with a unique completely extracted manifest/lock pair are direct or indirect candidates by name and npm root location only. Nested same-name occurrences, incomplete/ambiguous pairs and Python requirements lists remain unknown where evidence is insufficient. Platform/virtual, development, optional, peer, runtime/shared, bundled metadata, Moodle and infrastructure scopes are distinct; no production deployment inferred. Candidate relationships do not establish graph reachability, version compatibility, lock freshness or installed state. Preserve separate observations and avoid claiming unique components. Four additional synthetic tests; standard library, existing CI job, no change to gate semantics. CI pending.
