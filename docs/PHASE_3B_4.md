@@ -78,3 +78,9 @@ Early 3B.4i verified run 49583882983 (#90): 11/11 jobs, 17 inventory tests, 37 r
 
 ### 3B.4c.1 vulnerability assessment tool evaluation
 See [tool evaluation and adoption boundaries](DEPENDENCY_VULNERABILITY_TOOL_EVALUATION.md). Retain native audits, evaluate OSV-Scanner as complementary candidate and Python pinned-input approach, optional GitHub dependency review. No scanner installed or new network activity enabled. Next: deterministic audit planning (3B.4c.2a), then controlled execution. CI pending.
+
+
+3B.4c.1 verified run 49587192283 (#91): 11/11 jobs, 17 inventory tests, 37 report tests, inventory and dynamic evidence validation Pass.
+
+### 3B.4c.2a local advisory assessment planning
+Add audit-plan.json to existing pilot artifact. Revalidate inventory and checkout identity before creating deterministic source-level entries. Supported unique fully extracted nested Composer/npm pairs are candidates only; root pairs assigned to existing audit without a duplicate execution plan. Missing/ambiguous/unsafe/malformed locks or manifests and orphan locks withheld, Python and specialist/unsupported references deferred. Every discovered source accounted for, paired sources grouped, no package names or raw diagnostics added. All entries explicitly executionAuthorized false. No tool invocation, external requests, dependency installation, new jobs or caller default changes. Planning failure fails pilot job and preserves failure evidence. Three synthetic regression methods. Candidate status does not establish lock freshness, complete dependency graph, safe tool configuration, egress approval or advisory result. Report integration deferred to 3B.4c.5. CI pending.

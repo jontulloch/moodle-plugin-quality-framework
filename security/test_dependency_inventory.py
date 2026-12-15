@@ -263,5 +263,75 @@ class InventoryTest(unittest.TestCase):
                 self.assertTrue(result["blockers"])
 
 
+    def test_audit_plan_pairs_root_nested_and_deferred(self):
+        from dependency_audit_plan import plan
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = {
+                "composer.json": '{"require":{"vendor/lib":"1.2"}}',
+                "composer.lock": '{"packages":[{"name":"vendor/lib","version":"1.2"}],"packages-dev":[]}',
+                "nested/package.json": '{"dependencies":{"example":"1.0"}}',
+                "nested/package-lock.json": '{"lockfileVersion":3,"packages":{"":{},"node_modules/example":{"version":"1.0"}}}',
+                "security/requirements.txt": "semgrep==1.188.0",
+                "version.php": "$plugin->requires = 2026042000;",
+            }
+            for name, content in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+            records = classify(root, files)
+            _, extraction = collect_packages(root, records, 2000)
+            entries, counts = plan({"records": records, "extraction": extraction})
+            self.assertEqual({"Candidate": 1, "Deferred": 2, "Existing root audit": 1}, counts)
+            self.assertEqual(sorted(files), sorted(s for e in entries for s in e["sources"]))
+            self.assertTrue(all(e["executionAuthorized"] is False for e in entries))
+            self.assertEqual("npm Audit", next(e["tool"] for e in entries if e["decision"] == "Candidate"))
+
+    def test_audit_plan_withholds_missing_ambiguous_unsafe_and_orphan(self):
+        from dependency_audit_plan import plan
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = {
+                "missing/package.json": "{}",
+                "ambiguous/package.json": "{}",
+                "ambiguous/package-lock.json": '{"lockfileVersion":3,"packages":{}}',
+                "ambiguous/npm-shrinkwrap.json": '{"lockfileVersion":3,"packages":{}}',
+                "orphan/composer.lock": '{"packages":[],"packages-dev":[]}',
+                "unsafe/package.json": "{}",
+                "malformed/package.json": "{}",
+                "malformed/package-lock.json": "{",
+            }
+            for name, content in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+            (root / "unsafe/package-lock.json").symlink_to(root / "ambiguous/package-lock.json")
+            names = list(files) + ["unsafe/package-lock.json"]
+            records = classify(root, names)
+            _, extraction = collect_packages(root, records, 2000)
+            entries, counts = plan({"records": records, "extraction": extraction})
+            self.assertEqual({"Withheld": 7}, counts)
+            self.assertEqual(sorted(names), sorted(s for e in entries for s in e["sources"]))
+            self.assertIn("Ambiguous tracked lock candidates", [e["reason"] for e in entries])
+            self.assertIn("Lock extraction incomplete or unsafe", [e["reason"] for e in entries])
+
+    def test_audit_plan_missing_inventory_fails_without_authorization(self):
+        import os
+        import subprocess
+        import sys
+        script = Path(__file__).resolve().with_name("dependency_audit_plan.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "plan.json"
+            run = subprocess.run([sys.executable, str(script), str(root), str(root / "missing.json"), str(output)],
+                                 env=dict(os.environ, GITHUB_SHA="a" * 40, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1"),
+                                 capture_output=True, text=True, check=False)
+            self.assertEqual(1, run.returncode)
+            result = json.loads(output.read_text())
+            self.assertEqual("Fail", result["status"])
+            self.assertEqual([], result["entries"])
+            self.assertTrue(result["blockers"])
+
+
 if __name__ == "__main__":
     unittest.main()
