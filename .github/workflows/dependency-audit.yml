@@ -25,6 +25,9 @@ jobs:
         run: |
           python3 -m unittest discover -s security -p 'test_dependency_inventory.py'
           python3 security/dependency_inventory.py . dependency-inventory/inventory.json
+      - name: Validate dependency inventory (pilot)
+        if: always() && inputs.pilot_inventory && github.repository == 'jontulloch/moodle-plugin-quality-framework'
+        run: python3 security/dependency_inventory_validate.py . dependency-inventory/inventory.json dependency-inventory/validation.json
       - name: Upload dependency discovery evidence
         if: always() && inputs.pilot_inventory && github.repository == 'jontulloch/moodle-plugin-quality-framework'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

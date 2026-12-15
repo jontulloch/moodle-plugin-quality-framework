@@ -193,5 +193,75 @@ class InventoryTest(unittest.TestCase):
                          [r["classification"]["relationship"] for r in rows])
 
 
+    def test_inventory_validation_against_tracked_checkout(self):
+        import copy
+        import subprocess
+        from dependency_inventory import tracked, MAX_BYTES
+        from dependency_inventory_validate import validate
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "package.json").write_text('{"dependencies":{"example":"^1.0"}}')
+            (root / "version.php").write_text("$plugin->requires = 2026042000;")
+            subprocess.run(["git", "add", "package.json", "version.php"], cwd=root, check=True)
+            records = classify(root, tracked(root))
+            packages, extraction = collect_packages(root, records, MAX_BYTES)
+            refs, ref_extraction = collect_references(root, records, MAX_BYTES)
+            summary = classify_observations(records, packages, extraction, refs)
+            identity = {"testedRevision": "a" * 40, "runId": "123", "runAttempt": "1"}
+            data = {"schemaVersion": 4, "status": "Discovery complete", **identity,
+                    "records": records, "packages": packages, "extraction": extraction,
+                    "references": refs, "referenceExtraction": ref_extraction,
+                    "classificationSummary": summary}
+            blockers, coverage = validate(data, root, identity)
+            self.assertEqual([], blockers)
+            self.assertEqual(1, coverage["manifestSourcesWithoutUniqueLock"])
+            self.assertEqual(1, coverage["referenceSourcesRequiringReview"])
+            self.assertEqual(1, coverage["unresolvedPackageObservations"])
+            for field in ("records", "packages", "extraction", "references", "referenceExtraction"):
+                with self.subTest(field=field):
+                    broken = copy.deepcopy(data)
+                    broken[field] = []
+                    self.assertTrue(validate(broken, root, identity)[0])
+                    broken = copy.deepcopy(data)
+                    broken[field].append(copy.deepcopy(broken[field][0]))
+                    self.assertTrue(validate(broken, root, identity)[0])
+            broken = copy.deepcopy(data)
+            broken["classificationSummary"]["observationCount"] += 1
+            self.assertTrue(validate(broken, root, identity)[0])
+            broken = copy.deepcopy(data)
+            broken["packages"][0]["classification"]["deployment"] = "verified"
+            self.assertTrue(validate(broken, root, identity)[0])
+            for field, value in (("testedRevision", "b" * 40), ("runId", "456"),
+                                 ("runAttempt", "2"), ("schemaVersion", 3),
+                                 ("status", "Review required")):
+                broken = copy.deepcopy(data)
+                broken[field] = value
+                self.assertTrue(validate(broken, root, identity)[0])
+            self.assertTrue(validate(data, root, {})[0])
+            (root / "package.json").write_text('{"dependencies":{"different":"2.0"}}')
+            self.assertTrue(validate(data, root, identity)[0])
+
+    def test_inventory_validator_rejects_missing_and_malformed_artifact(self):
+        import os
+        import subprocess
+        import sys
+        script = Path(__file__).resolve().with_name("dependency_inventory_validate.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inventory = root / "inventory.json"
+            output = root / "validation.json"
+            env = dict(os.environ, GITHUB_SHA="a" * 40, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1")
+            for content in (None, "{", '{"schemaVersion":4,"schemaVersion":4}'):
+                if content is not None:
+                    inventory.write_text(content)
+                run = subprocess.run([sys.executable, str(script), str(root), str(inventory), str(output)],
+                                     env=env, capture_output=True, text=True, check=False)
+                self.assertEqual(1, run.returncode)
+                result = json.loads(output.read_text())
+                self.assertEqual("Fail", result["status"])
+                self.assertTrue(result["blockers"])
+
+
 if __name__ == "__main__":
     unittest.main()
