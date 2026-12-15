@@ -72,5 +72,29 @@ class DynamicEvidenceValidationTest(unittest.TestCase):
         self.assertTrue(validate_record(bad, spec, REV, "123", 1))
 
 
+    def test_cross_artifact_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            specs = expected_artifacts(CATALOG)
+            metadata = []
+            for name, spec in specs.items():
+                path = root / name / spec[-1]
+                path.parent.mkdir()
+                path.write_text(json.dumps(record(spec)))
+                metadata.append({"name": name, "expired": False, "workflow_run": {"id": 123}})
+            self.assertEqual("Pass", validate(root, CATALOG, REV, "123", 1, metadata)["status"])
+            self.assertEqual("Review required", validate(root, CATALOG, REV, "123", 1, [])["status"])
+            self.assertEqual("Review required",
+                             validate(root, CATALOG, REV, "123", 1, metadata + metadata[:1])["status"])
+            wrong = copy.deepcopy(metadata)
+            wrong[0]["workflow_run"]["id"] = 999
+            self.assertEqual("Review required", validate(root, CATALOG, REV, "123", 1, wrong)["status"])
+            path = root / "dynamic-browser-normal" / "browser.json"
+            bad = record(specs["dynamic-browser-normal"])
+            bad["environment"]["moodleRevision"] = "b" * 40
+            path.write_text(json.dumps(bad))
+            self.assertEqual("Review required", validate(root, CATALOG, REV, "123", 1, metadata)["status"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -134,3 +134,8 @@ Record fixed detection and restored-control checkpoints for three existing dispo
 
 ### 3B.3i.2 first increment: advisory evidence validation
 Download seven named dynamic artifacts from the current run into separate directories. Validate exact expected file, catalogue coverage, unique JSON keys and result IDs, fixed envelope, checkout SHA (PR merge revision), run and attempt, expected runner/PHP/database, Moodle SHA format, statuses and consistent probe checkpoints. Emit bounded advisory JSON without raw diagnostic values. Missing or invalid evidence yields Review required, not Pass; the existing release gates are unchanged. Exact Moodle revision equality between jobs, independent artifact authenticity, actual PHP/database patch versions, partial rerun policy and report presentation remain outstanding. Unit tests run in the existing security job. CI pending.
+
+3B.3i.2 first increment verified run 49527788195 (#74): 11/11 jobs, seven required dynamic artifacts Pass in validator logs (156 expected records).
+
+### 3B.3i.2b first provenance hardening increment
+Require consistent Moodle source revision among valid required artifacts and compare artifact names and originating run IDs against GitHub Actions run-scoped artifact metadata. Duplicate, expired, missing or wrong-run metadata yields Review required. Strict current-attempt policy retained: partial reruns with mixed attempts require full rerun. Metadata lookup failure cannot produce Pass. Advisory only; metadata is not cryptographic content attestation and exact runtime PHP/database patch versions remain outstanding. Unit regression cases cover mismatched Moodle revision, missing/duplicate/wrong-run metadata. No existing gates or budgets changed. CI pending.

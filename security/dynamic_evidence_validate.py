@@ -103,11 +103,12 @@ def unique_object(pairs):
     return out
 
 
-def validate(root, catalog, revision, run, attempt):
+def validate(root, catalog, revision, run, attempt, metadata=None):
     if (not re.fullmatch(r"[a-f0-9]{40}", revision) or
             not re.fullmatch(r"[1-9][0-9]*", run) or attempt < 1):
         raise ValueError("Invalid expected provenance")
     checks = []
+    revisions = {}
     for name, spec in expected_artifacts(catalog).items():
         directory = root / name
         paths = list(directory.rglob("*.json")) if directory.is_dir() else []
@@ -120,21 +121,51 @@ def validate(root, catalog, revision, run, attempt):
                     raise ValueError("Oversized evidence")
                 record = json.loads(expected_path.read_bytes(), object_pairs_hook=unique_object)
                 errors = validate_record(record, spec, revision, run, attempt)
+                if not errors:
+                    revisions[name] = record['environment']['moodleRevision']
             except (OSError, ValueError, TypeError, RecursionError):
                 errors = ["Unreadable or invalid evidence JSON"]
+        if metadata is not None:
+            matches = [a for a in metadata if isinstance(a, dict) and a.get("name") == name]
+            if len(matches) != 1:
+                errors.append("Missing or duplicate GitHub artifact metadata")
+            else:
+                artifact = matches[0]
+                origin = artifact.get("workflow_run")
+                if (artifact.get("expired") is not False or not isinstance(origin, dict)
+                        or str(origin.get("id")) != run):
+                    errors.append("Artifact metadata does not confirm current run")
         checks.append({"artifact": name, "status": "Pass" if not errors else "Review required",
                        "issues": errors})
+    if len(set(revisions.values())) > 1:
+        for check in checks:
+            if check["artifact"] in revisions:
+                check["issues"].append("Moodle revision differs across required artifacts")
+                check["status"] = "Review required"
     return {"schemaVersion": 1, "mode": "advisory", "testedRevision": revision,
             "runId": run, "runAttempt": attempt,
             "status": "Pass" if all(c["status"] == "Pass" for c in checks) else "Review required",
+            "moodleRevisions": sorted(set(revisions.values())),
+            "rerunPolicy": "All required artifacts must be from the current attempt",
             "artifacts": checks}
 
 
 def main():
     root = Path(sys.argv[1])
     catalog = json.loads(Path("security/dynamic-assessments.json").read_text())
+    metadata = []
+    try:
+        raw = Path(sys.argv[2]).read_bytes()
+        if len(raw) > MAX_BYTES:
+            raise ValueError("Oversized metadata")
+        payload = json.loads(raw, object_pairs_hook=unique_object)
+        if isinstance(payload, list) and all(isinstance(page, dict) and isinstance(page.get("artifacts"), list)
+                                             for page in payload):
+            metadata = [artifact for page in payload for artifact in page["artifacts"]]
+    except (OSError, ValueError, TypeError, IndexError):
+        pass
     result = validate(root, catalog, os.environ["GITHUB_SHA"], os.environ["GITHUB_RUN_ID"],
-                      int(os.environ["GITHUB_RUN_ATTEMPT"]))
+                      int(os.environ["GITHUB_RUN_ATTEMPT"]), metadata)
     (root / "dynamic-evidence-validation.json").write_text(json.dumps(result, indent=2) + "\n")
     print("Dynamic evidence validation:", result["status"])
     for check in result["artifacts"]:
