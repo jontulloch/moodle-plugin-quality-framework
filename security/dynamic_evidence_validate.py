@@ -1,0 +1,145 @@
+"""Validate completeness and provenance of synthetic dynamic evidence (advisory)."""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from dynamic_browser_probes import PROBES as BROWSER_PROBES
+from dynamic_phpunit_probes import PROBES as PHPUNIT_PROBES
+
+STATUSES = ("Pass", "Fail", "Partial", "Untested")
+MAX_BYTES = 1_000_000
+BASE_KEYS = {"schemaVersion", "component", "scope", "testedRevision", "runId",
+             "runAttempt", "environment", "results"}
+
+
+def expected_artifacts(catalog):
+    groups = {runner: {} for runner in ("phpunit", "playwright")}
+    seen = set()
+    for item in catalog["assessments"]:
+        key = item["id"]
+        if key in seen:
+            raise ValueError("Duplicate catalogue assessment")
+        seen.add(key)
+        groups[item["runner"]][key] = item["limitations"]
+    if not all(groups.values()):
+        raise ValueError("Empty catalogue group")
+    specs = {}
+    for php in ("8.3", "8.4"):
+        for db in ("mariadb", "pgsql"):
+            name = f"dynamic-phpunit-{php}-{db}"
+            specs[name] = ("phpunit", php, db, None, groups["phpunit"],
+                           f"phpunit-{php}-{db}.json")
+    specs["dynamic-browser-normal"] = ("playwright", "8.3", "mariadb", None,
+                                       groups["playwright"], "browser.json")
+    specs["dynamic-browser-probes"] = ("playwright", "8.3", "mariadb",
+                                       "controlled-browser-probes", BROWSER_PROBES, "evidence.json")
+    specs["dynamic-phpunit-probes"] = ("phpunit", "8.3", "mariadb",
+                                       "controlled-phpunit-probes", PHPUNIT_PROBES, "evidence.json")
+    return specs
+
+
+def validate_record(record, spec, revision, run, attempt):
+    runner, php, db, kind, expected, _ = spec
+    errors = []
+    keys = BASE_KEYS | ({"kind"} if kind else set())
+    if not isinstance(record, dict) or set(record) != keys:
+        return ["Invalid evidence envelope"]
+    if (type(record["schemaVersion"]) is not int or record["schemaVersion"] != 1
+            or record["component"] != "local_qualitytest" or record["scope"] != "synthetic-pilot"):
+        errors.append("Invalid evidence contract")
+    if (record["testedRevision"] != revision or record["runId"] != run
+            or type(record["runAttempt"]) is not int or record["runAttempt"] != attempt):
+        errors.append("Revision, run or attempt mismatch")
+    if kind and record["kind"] != kind:
+        errors.append("Incorrect probe evidence kind")
+    env = record["environment"]
+    if (not isinstance(env, dict) or set(env) != {"runner", "php", "database", "moodleRevision"}
+            or (env["runner"], env["php"], env["database"]) != (runner, php, db)
+            or not isinstance(env["moodleRevision"], str)
+            or not re.fullmatch(r"[a-f0-9]{40}", env["moodleRevision"])):
+        errors.append("Invalid execution environment")
+    rows = record["results"]
+    if not isinstance(rows, list):
+        return errors + ["Invalid results collection"]
+    seen = set()
+    for row in rows:
+        keyfield = "probeId" if kind else "assessmentId"
+        required = ({keyfield, "status", "detected", "restoredControlPassed"} if kind else
+                    {keyfield, "status", "observed", "limitations"})
+        if not isinstance(row, dict) or set(row) != required:
+            errors.append("Malformed result")
+            continue
+        key = row[keyfield]
+        if not isinstance(key, str) or key not in expected or key in seen:
+            errors.append("Unknown or duplicate result")
+            continue
+        seen.add(key)
+        status = row["status"]
+        if status not in STATUSES:
+            errors.append("Invalid result status")
+        elif kind:
+            detected, restored = row["detected"], row["restoredControlPassed"]
+            if (type(detected) is not bool or type(restored) is not bool or (restored and not detected)
+                    or status != ("Pass" if restored else "Partial" if detected else "Untested")):
+                errors.append("Inconsistent probe checkpoints")
+        elif (not isinstance(row["observed"], str) or not 1 <= len(row["observed"]) <= 500
+              or row["limitations"] != expected[key]):
+            errors.append("Invalid observation or limitations")
+        if status != "Pass":
+            errors.append("Required result not Pass")
+    if seen != set(expected):
+        errors.append("Required results missing")
+    return sorted(set(errors))
+
+
+def unique_object(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError("Duplicate JSON key")
+        out[key] = value
+    return out
+
+
+def validate(root, catalog, revision, run, attempt):
+    if (not re.fullmatch(r"[a-f0-9]{40}", revision) or
+            not re.fullmatch(r"[1-9][0-9]*", run) or attempt < 1):
+        raise ValueError("Invalid expected provenance")
+    checks = []
+    for name, spec in expected_artifacts(catalog).items():
+        directory = root / name
+        paths = list(directory.rglob("*.json")) if directory.is_dir() else []
+        expected_path = directory / spec[-1]
+        if len(paths) != 1 or paths[0] != expected_path:
+            errors = ["Expected exactly one named evidence file"]
+        else:
+            try:
+                if expected_path.stat().st_size > MAX_BYTES:
+                    raise ValueError("Oversized evidence")
+                record = json.loads(expected_path.read_bytes(), object_pairs_hook=unique_object)
+                errors = validate_record(record, spec, revision, run, attempt)
+            except (OSError, ValueError, TypeError, RecursionError):
+                errors = ["Unreadable or invalid evidence JSON"]
+        checks.append({"artifact": name, "status": "Pass" if not errors else "Review required",
+                       "issues": errors})
+    return {"schemaVersion": 1, "mode": "advisory", "testedRevision": revision,
+            "runId": run, "runAttempt": attempt,
+            "status": "Pass" if all(c["status"] == "Pass" for c in checks) else "Review required",
+            "artifacts": checks}
+
+
+def main():
+    root = Path(sys.argv[1])
+    catalog = json.loads(Path("security/dynamic-assessments.json").read_text())
+    result = validate(root, catalog, os.environ["GITHUB_SHA"], os.environ["GITHUB_RUN_ID"],
+                      int(os.environ["GITHUB_RUN_ATTEMPT"]))
+    (root / "dynamic-evidence-validation.json").write_text(json.dumps(result, indent=2) + "\n")
+    print("Dynamic evidence validation:", result["status"])
+    for check in result["artifacts"]:
+        print(check["artifact"], check["status"], "; ".join(check["issues"]))
+
+
+if __name__ == "__main__":
+    main()

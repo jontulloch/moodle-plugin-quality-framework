@@ -129,3 +129,8 @@ Record fixed detection checkpoints after existing exact assertion marker checks 
 
 ### 3B.3i.1d second increment: controlled PHPUnit probe evidence
 Record fixed detection and restored-control checkpoints for three existing disposable PHPUnit fault probes in the designated PHP 8.3/MariaDB cell. Add explicit byte restoration and positive reruns for the capability and activity-binding probes, retaining existing rubric restored control. Separate bounded evidence artifact and parser regression tests; no raw logs in the new artifact. Existing mutation operations and assertion markers unchanged. Missing checkpoints cannot pass; failures remain enforced by existing workflow, explicit classification and aggregate gates follow. No production changes or budget changes. CI pending.
+
+3B.3i.1d PHPUnit increment verified run 49510468708 (#73): 11/11 jobs, three controlled PHPUnit probe Pass, zero Partial/Untested.
+
+### 3B.3i.2 first increment: advisory evidence validation
+Download seven named dynamic artifacts from the current run into separate directories. Validate exact expected file, catalogue coverage, unique JSON keys and result IDs, fixed envelope, checkout SHA (PR merge revision), run and attempt, expected runner/PHP/database, Moodle SHA format, statuses and consistent probe checkpoints. Emit bounded advisory JSON without raw diagnostic values. Missing or invalid evidence yields Review required, not Pass; the existing release gates are unchanged. Exact Moodle revision equality between jobs, independent artifact authenticity, actual PHP/database patch versions, partial rerun policy and report presentation remain outstanding. Unit tests run in the existing security job. CI pending.
