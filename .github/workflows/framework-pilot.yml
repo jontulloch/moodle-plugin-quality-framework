@@ -17,6 +17,8 @@ jobs:
       pilot_negative: true
   dependencies:
     uses: ./.github/workflows/dependency-audit.yml
+    with:
+      pilot_inventory: true
   dependency-probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
