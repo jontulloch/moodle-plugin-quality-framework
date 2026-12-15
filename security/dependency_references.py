@@ -5,6 +5,7 @@ from pathlib import PurePosixPath
 
 MAX_REFERENCES = 10000
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_. /@-]{0,199}")
+LOCAL_WORKFLOW = re.compile(r"\.github/workflows/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,170}\.ya?ml")
 SAFE_VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,159}")
 ACTION = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*@([A-Za-z0-9_./-]+)")
 IMAGE = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*(?::[A-Za-z0-9_.-]+|@sha256:[a-f0-9]{64})?")
@@ -16,7 +17,8 @@ def extract_references(source, text):
     base = PurePosixPath(source).name
 
     def add(kind, name, version, purpose, pin="not verified"):
-        if (not SAFE_NAME.fullmatch(name) or
+        name_pattern = LOCAL_WORKFLOW if kind == "local-workflow" else SAFE_NAME
+        if (not name_pattern.fullmatch(name) or
                 (version is not None and not SAFE_VERSION.fullmatch(version))):
             issues.add("Unsupported reference name or version")
             return
@@ -91,7 +93,7 @@ def extract_references(source, text):
                             "commit-shaped reference" if re.fullmatch(r"[a-fA-F0-9]{40}", ref) else "mutable or unknown")
                     else:
                         issues.add("Unsupported action reference")
-                elif re.fullmatch(r"\./\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml", value):
+                elif value.startswith("./") and LOCAL_WORKFLOW.fullmatch(value[2:]):
                     add("local-workflow", value[2:], None, "CI infrastructure", "local checkout")
                 else:
                     issues.add("Unsupported action reference")

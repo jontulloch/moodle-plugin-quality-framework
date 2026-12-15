@@ -118,7 +118,20 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(["github-action", "local-workflow", "container-image"], [r["kind"] for r in rows])
         self.assertEqual("commit-shaped reference", rows[0]["pin"])
         self.assertEqual("mutable or unknown", rows[2]["pin"])
+        self.assertEqual(".github/workflows/test.yml", rows[1]["name"])
+        self.assertEqual("local checkout", rows[1]["pin"])
+        self.assertIsNone(rows[1]["resolvedVersion"])
         self.assertIn("Unsupported or dynamic container reference", issues)
+
+    def test_local_workflow_reference_scope(self):
+        text = ("uses: ./.github/workflows/valid.yaml\n"
+                "uses: ./.github/workflows/../outside.yml\n"
+                "uses: ./.github/workflows/subdir/other.yml\n"
+                "uses: ./outside.yml\n"
+                "uses: ./.github/workflows/.hidden.yml\n")
+        rows, issues = extract_references(".github/workflows/test.yml", text)
+        self.assertEqual([".github/workflows/valid.yaml"], [r["name"] for r in rows])
+        self.assertIn("Unsupported action reference", issues)
 
     def test_reference_coverage_keeps_unsupported_indicators(self):
         with tempfile.TemporaryDirectory() as tmp:
