@@ -1,4 +1,5 @@
 """Conservative reporting of synthetic dynamic evidence."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,6 +20,26 @@ class DynamicReportTest(unittest.TestCase):
         self.assertIn("Not verified", detail)
         self.assertIn("Controlled fault", detail)
         self.assertIn("Synthetic only", detail)
+
+    def test_review_guidance_and_coverage(self):
+        catalog = {"assessments": [
+            {"id": "a", "runner": "phpunit", "objective": "Check permissions", "domain": "roles", "limitations": ["Synthetic only"]},
+            {"id": "b", "runner": "playwright", "objective": "Check browser", "domain": "authentication", "limitations": ["Synthetic only"]},
+        ]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "dynamic-evidence-validation.json").write_text(json.dumps({
+                "testedRevision": "a" * 40, "runId": "123", "runAttempt": 1, "mode": "advisory",
+                "artifacts": [{"artifact": "dynamic-browser-normal", "status": "Review required",
+                               "issues": ["Revision, run or attempt mismatch", "<script>secret</script>"]}]
+            }))
+            status, summary, detail = render(root, catalog, "a" * 40, "123", 1)
+        self.assertEqual("Partial", status)
+        self.assertIn("Coverage by security area", detail)
+        self.assertIn("Roles and permissions", detail)
+        self.assertIn("Actionable evidence findings", detail)
+        self.assertIn("run the entire workflow again", detail)
+        self.assertNotIn("secret", detail)
 
     def test_html_is_escaped(self):
         output = table(("Header",), [("<script>alert(1)</script>",)])

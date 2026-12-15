@@ -151,3 +151,8 @@ Collect PHP runtime, local database server version, Moodle source release/build,
 
 ### 3B.3i.3a plain-English consolidated reporting
 Add dynamic security assurance summary row and detail section to consolidated index.html, separately presenting normal assessment objectives, limitations, controlled fault detection/restoration and validated runtime versions. Recheck each artifact against current revision/run/attempt and the advisory validation result; unverified artifacts never displayed as Pass. Use escaped text and semantic tables, no extra libraries. Counts are execution records, not independent tests or compliance percentages. Artifact-level conservative withholding of individual failed/partial observations is intentional until the actionable findings increment. No release gate or threshold changes. CI pending.
+
+3B.3i.3a run 49539416730 (#78) passed; consolidated report artifact 16878979566 was available and user confirmed report appearance. Visual redesign deferred at user request.
+
+### 3B.3i.3b first increment: coverage and actionable evidence findings
+Add domain-level expected/verified/unverified execution record counts and fixed, plain-language actions for recognized validation issues. Do not echo untrusted diagnostic text or promote invalid evidence to Pass. Unknown reasons receive generic review guidance. Retain existing visual design and conservative artifact-level presentation. Individual failed-result reporting with separate integrity/outcome validation remains a possible refinement; no release gates changed. Regression test covers stale evidence guidance and suppression of unrecognized diagnostic text. CI pending.
