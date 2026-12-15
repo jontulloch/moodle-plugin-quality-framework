@@ -72,3 +72,9 @@ Add same-checkout consistency validation of schema v4, CI revision/run/attempt, 
 
 ### Early 3B.4i reporting foundation (before 3B.4c)
 Download dependency-inventory in the existing report job; present a separate Dependency assurance section and summary row. Distinguish consistency Pass from overall Review required, coverage and version resolution review, root-only vulnerability assessment and unassessed licence compatibility. Recompute inventory against report checkout and CI revision/run/attempt; compare validation coverage, reject malformed/duplicate/stale evidence and withhold counts/links when not verified. Missing evidence is Partial; inconsistent evidence is Fail in the report, not a new workflow enforcement step. No raw diagnostics or dependency values rendered. Retain existing design, jobs, gates, caller defaults and budgets. Three synthetic reporting test methods. Artifact identity is not cryptographic attestation; independent artifact API metadata and comprehensive dependency gates remain later work. CI pending.
+
+
+Early 3B.4i verified run 49583882983 (#90): 11/11 jobs, 17 inventory tests, 37 report tests, inventory and dynamic evidence validation Pass, consolidated artifact 16900558454. Rendered HTML not independently inspected.
+
+### 3B.4c.1 vulnerability assessment tool evaluation
+See [tool evaluation and adoption boundaries](DEPENDENCY_VULNERABILITY_TOOL_EVALUATION.md). Retain native audits, evaluate OSV-Scanner as complementary candidate and Python pinned-input approach, optional GitHub dependency review. No scanner installed or new network activity enabled. Next: deterministic audit planning (3B.4c.2a), then controlled execution. CI pending.
