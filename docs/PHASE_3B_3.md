@@ -161,3 +161,9 @@ Add domain-level expected/verified/unverified execution record counts and fixed,
 
 ### 3B.3i.4 mandatory dynamic evidence regression gate
 Enable explicit --enforce in consolidated pilot only; validator writes review evidence before returning nonzero on any required artifact failure. Missing metadata cannot pass in mandatory mode. Existing report generation/upload remains always(), and mandatory unverified evidence appears as Fail in the summary, not as a claim of a discovered production vulnerability. Regression tests exercise missing/stale/duplicate/malformed evidence, unsuccessful statuses, expired metadata, runtime and Moodle revision mismatches, incomplete controlled detection/restoration and CLI failure with retained evidence. Existing security assertions and performance budgets unchanged. Full workflow rerun required after incomplete attempts. CI pending. Branch protection is separate from workflow enforcement; no changes to main or repository rulesets.
+
+
+3B.3i.4 verified run 49554722216 (#80), 15 December 2026: 11/11 jobs; mandatory --enforce step Pass, 7/7 dynamic artifacts, 76 security regression tests and 34 reporting/accessibility regression tests successful. Consolidated report artifact 16887346130 uploaded; temporary artifact retention applies.
+
+## 3B.3i.5 milestone review
+See [dynamic security milestone review](PHASE_3B_3_MILESTONE.md). Phase 3B.3 pilot acceptance objectives are met at the verified predecessor revision; final documentation commit and post-merge verification remain outstanding. This is not completion of all Phase 3B architecture workstreams, production security or institutional approval.
