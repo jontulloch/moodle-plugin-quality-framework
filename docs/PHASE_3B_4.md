@@ -1,0 +1,36 @@
+# Phase 3B.4a: dependency and supply-chain gap analysis
+
+Baseline: main `198f1efd9dcd28ff4cd874bbde510c5e4ad55fd3`, verified [CI run #82](https://github.com/jontulloch/moodle-plugin-quality-framework/actions/runs/49560349337), 11/11 jobs, seven mandatory dynamic evidence artifacts Pass. Phase 3B.3 is closed. Review of tracked source and workflow definitions on 15 December 2026; not a vulnerability scan or a claim that dependencies are safe.
+
+## Existing capability and gaps
+
+| Area | Existing evidence | Gap / next action |
+|---|---|---|
+| Composer/npm advisory checks | .github/workflows/dependency-audit.yml runs Composer audit --locked with scripts/plugins disabled and npm audit --audit-level=high for root locks. | Root only; no lock means untested; no nested, Python, vendored or bundled inventory. No normalized artifact or independent coverage check. Preserve current gate while expanding. |
+| Detection control | framework-pilot.yml creates isolated lodash 4.17.20 lock without lifecycle scripts or execution; requires npm advisory severity high/critical. | No clean control in that probe, no equivalent Composer control, no offline regression fixtures for malformed/unavailable advisory responses. Existing probe depends on live registry availability. |
+| Browser tooling | ux/package.json pins five direct development dependency versions. Both browser jobs use npm install --ignore-scripts --no-audit. | No tracked npm lock identified at baseline; transitive graph can drift, current root audit misses this directory. Plan lock and npm ci only after compatibility verification. |
+| Python security tooling | security/requirements.txt pins semgrep==1.188.0; security-pilot installs via pip in temporary venv. | No tracked complete transitive lock/hash set found; no Python advisory inventory. |
+| Moodle and test tooling | moodle-ci uses moodlehq/moodle-plugin-ci ^4, moving MOODLE_502_STABLE; database tags MariaDB 10.11/PostgreSQL 16. Browser job clones same branch and installs Moodle dependencies. Dynamic runtime evidence captures actual versions. | Record resolved versions/digests and distinguish supported moving compatibility lane from reproducible baseline. Core/test infrastructure is not shipped plugin dependency scope. |
+| Workflow actions | Reviewed workflow definitions use read-only permissions, pinned third-party action SHAs and nonpersistent checkout credentials; report has actions:read. | No automated repository-wide action/reference/permission inventory or verification of upstream ownership/signatures. Review reusable caller trust and releases separately. |
+| Moodle plugin dependencies | Synthetic fixture version.php declares component, Moodle requirement and supported version range. | Inventory explicit plugin dependency declarations and core API assumptions separately from language packages; detect unrecognized/dynamic declarations as review required. |
+| Bundled libraries | No systematic evidence found in reviewed dependency workflow. | Identify vendor assets and licence notices, distinguish bundled vs generated vs runtime dependencies; unknown version must remain unknown. |
+| SBOM | No tracked SBOM generation or dependency schema identified in baseline tree. | Generate scoped inventory first; then evaluate CycloneDX/SPDX export and validation. |
+| Licence review | Existing security rule source register records selected upstream licences and restrictions. | Not a package-level licence inventory or GPL compatibility decision. Record unknowns, human review of exceptions and redistribution obligations. |
+| Monitoring | upstream-monitor.yml runs weekly and on demand for selected security rule/standard metadata. | Not a dependency advisory refresh; no package vulnerability monitoring or controlled package update proposal workflow established by this check. Reuse read-only pattern. |
+| Reporting | Consolidated report includes existing technical and security evidence but no dedicated dependency section. | Include normalized coverage and advisory results, explicit untested scope, provenance and actionable findings; enforce only after controls verified. |
+
+## Proposed staged delivery
+
+1. 3B.4b: bounded, read-only inventory of tracked manifests/locks, Moodle version metadata, vendored indicators and CI/tooling references. Separate declared, resolved, bundled, development and infrastructure components. Do not execute package code or resolve dependencies during discovery. Report unsupported/ambiguous inputs and missing locks; tests with synthetic files.
+2. 3B.4c: review and extend advisory adapters for discovered ecosystems. Keep package metadata disclosure explicit, no source upload or real credentials, distinguish tool/network failure from clean result; preserve existing npm/Composer gate and add clean/negative/error controls. Evaluate OSV or other tools only after version, licensing, data flows and cost review.
+3. 3B.4d: standards-based SBOM from verified inventory, explicit scope and unknowns, validate format and consistency; no claim of complete inventory when coverage is incomplete.
+4. 3B.4e: reproducibility assessment and targeted lockfile/tool/image pinning; retain separately identified moving Moodle compatibility lane where justified. Avoid breaking tested installation workflows.
+5. 3B.4f: workflow dependency and permissions checks, untrusted inputs, action pin verification and release isolation; inventory first, evidence-based gating later.
+6. 3B.4g: licence inventory, unknowns and human GPL compatibility review.
+7. 3B.4h: scheduled advisory freshness checks, reviewable update recommendations, no automatic merge or privileged PR execution.
+8. 3B.4i: consolidate normalized evidence and regression gates with positive/negative tests; preserve report generation on failures.
+9. 3B.4j: final review, verify CI and document residual assurance before merge.
+
+## Acceptance and boundaries
+
+Use existing jobs where practical, bounded local parsing and no new paid services. No additional matrix cells by default. Compare incremental run time and artifact sizes before claiming efficiency gains. Do not change main, existing budgets, current dependency audit semantics or dynamic security gates in this documentation increment. No external tool selected yet; this is a source/configuration review, not a live advisory lookup, package resolution, licence determination or exhaustive audit of all workflows. Actual installed transitive versions and package provenance remain unverified. Reconcile residual M12 and other open assurance items rather than closing them on green CI. Visual redesign deferred.
