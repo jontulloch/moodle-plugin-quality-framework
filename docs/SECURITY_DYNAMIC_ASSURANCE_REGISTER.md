@@ -15,3 +15,6 @@ Static pilot evidence cannot establish actual control effectiveness. All rows ar
 | M15 | Secret-free logs, bounded artifact handling and retention | 3B.5 |
 
 M05 shared invocation and lexical helper verified in run 48529821050; batch PHP execution and token reuse remain optional optimisations pending measured benefit. Do not close findings solely because pilot CI passes.
+
+## Dynamic pilot milestone update (15 December 2026)
+Run 49554722216 (#80) provides scoped synthetic evidence for M06–M09 and parts of M11, M13–M15; all seven dynamic artifacts passed mandatory validation. See [milestone review](PHASE_3B_3_MILESTONE.md) for scope and residual work. No finding is closed by this pilot alone. M10 and M12 retain their separate review requirements; broader supply-chain, privacy, artifact protection and release assurance remain open.

@@ -1,6 +1,6 @@
 # Moodle Plugin Quality Framework
 
-Reusable, evidence-based quality assurance for Moodle plugin development. Phase 1 establishes standards and templates. Phase 2 introduces draft reusable CI; see [pilot instructions](docs/PHASE_2.md). Browser testing, packaging and portfolio adoption remain subsequent phases.
+Reusable, evidence-based quality assurance for Moodle plugin development. Phase 1 establishes standards and templates; Phase 2 introduces reusable CI; see [pilot instructions](docs/PHASE_2.md). Phase 3 includes synthetic browser, accessibility, performance and security pilots. See the [dynamic security milestone review](docs/PHASE_3B_3_MILESTONE.md) for verified scope and remaining work. Packaging and portfolio adoption remain subsequent phases.
 
 ## Start here
 
@@ -21,9 +21,9 @@ Reusable, evidence-based quality assurance for Moodle plugin development. Phase 
 - [Release](standards/RELEASE_STANDARD.md)
 
 ## Roadmap
-1. Standards and templates (this PR).
-2. Reusable Moodle CI and dependency/privacy checks (pilot pending).
-3. Browser accessibility, performance and visual regression pilot.
+1. Standards and templates.
+2. Reusable Moodle CI and dependency/privacy checks (pilot established).
+3. Browser accessibility, performance, visual regression and security pilots; remaining security workstreams tracked in the [security architecture](docs/PHASE_3B_SECURITY_ARCHITECTURE.md).
 4. Verified installation packaging and release automation.
 5. Incremental portfolio adoption and scheduled compatibility checks.
 

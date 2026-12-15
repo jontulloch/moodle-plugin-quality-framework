@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dynamic security execution evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "component",
+    "scope",
+    "testedRevision",
+    "runId",
+    "runAttempt",
+    "environment",
+    "results",
+    "runtime"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "component": {
+      "const": "local_qualitytest"
+    },
+    "scope": {
+      "const": "synthetic-pilot"
+    },
+    "testedRevision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "runAttempt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runner",
+        "php",
+        "database",
+        "moodleRevision"
+      ],
+      "properties": {
+        "runner": {
+          "enum": [
+            "phpunit",
+            "playwright"
+          ]
+        },
+        "php": {
+          "enum": [
+            "8.3",
+            "8.4"
+          ]
+        },
+        "database": {
+          "enum": [
+            "mariadb",
+            "pgsql"
+          ]
+        },
+        "moodleRevision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assessmentId",
+          "status",
+          "observed",
+          "limitations"
+        ],
+        "properties": {
+          "assessmentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "Pass",
+              "Fail",
+              "Partial",
+              "Untested"
+            ]
+          },
+          "observed": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "limitations": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          }
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phpVersion",
+        "databaseVersion",
+        "moodleRelease",
+        "moodleBuild"
+      ],
+      "properties": {
+        "phpVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "databaseVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "moodleRelease": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "moodleBuild": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "playwrightVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "chromiumVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      }
+    }
+  }
+}

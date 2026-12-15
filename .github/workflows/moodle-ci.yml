@@ -116,6 +116,11 @@ jobs:
         env:
           DB: ${{ matrix.database }}
           MOODLE_BRANCH: MOODLE_502_STABLE
+      - name: Capture pilot runtime versions
+        if: ${{ inputs.pilot_negative && steps.install.outcome == 'success' }}
+        env:
+          DB_MATRIX: ${{ matrix.database }}
+        run: python3 source/security/dynamic_runtime.py moodle "$DB_MATRIX" phpunit
       - name: Report available checks and test coverage
         id: coverage
         env:
@@ -201,7 +206,35 @@ jobs:
 
       - name: PHPUnit
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.coverage.outputs.phpunit == 'true' }}
-        run: moodle-plugin-ci phpunit --fail-on-warning
+        env:
+          PILOT: ${{ inputs.pilot_negative }}
+          PHP_MATRIX: ${{ matrix.php }}
+          DB_MATRIX: ${{ matrix.database }}
+        run: |
+          if [ "$PILOT" != true ]; then
+            moodle-plugin-ci phpunit --fail-on-warning
+            exit
+          fi
+          mkdir -p dynamic-evidence
+          rm -f junit.xml
+          set +e
+          moodle-plugin-ci phpunit --fail-on-warning --log-junit
+          code=$?
+          set -e
+          python3 source/security/dynamic_phpunit.py \
+            source/security/dynamic-assessments.json junit.xml \
+            "dynamic-evidence/phpunit-$PHP_MATRIX-$DB_MATRIX.json" \
+            "$PHP_MATRIX" "$DB_MATRIX" "$(git -C moodle rev-parse HEAD)" "$code"
+          exit "$code"
+
+      - name: Upload sanitized PHPUnit dynamic evidence
+        if: ${{ always() && inputs.pilot_negative }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dynamic-phpunit-${{ matrix.php }}-${{ matrix.database }}
+          path: dynamic-evidence/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Core privacy checks for this plugin
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -321,6 +354,12 @@ jobs:
             echo 'Missing guard was not detected'; exit 1
           fi
           grep -F 'SECURITY_FIXTURE_DENIED_WRITE_CHANGED_RECORD' "$tmp/probe.log"
+          mkdir -p "$RUNNER_TEMP/dynamic-phpunit-probes"
+          printf '%s\n' 'detected:capability' >> "$RUNNER_TEMP/dynamic-phpunit-probes/events.txt"
+          cp "$tmp/original.php" "$installed"
+          cmp "$tmp/original.php" "$installed"
+          (cd moodle && php vendor/bin/phpunit public/local/qualitytest/tests/security_fixture_test.php --filter test_denied_change --fail-on-empty-test-suite --fail-on-warning)
+          printf '%s\n' 'restored:capability' >> "$RUNNER_TEMP/dynamic-phpunit-probes/events.txt"
           echo 'Controlled missing capability guard detected through changed-record assertion.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dynamic resource-context fault probe
@@ -346,6 +385,12 @@ jobs:
             echo 'Missing activity binding was not detected'; exit 1
           fi
           grep -F 'Expected resource read denial' "$tmp/probe.log"
+          mkdir -p "$RUNNER_TEMP/dynamic-phpunit-probes"
+          printf '%s\n' 'detected:activity-binding' >> "$RUNNER_TEMP/dynamic-phpunit-probes/events.txt"
+          cp "$tmp/original.php" "$installed"
+          cmp "$tmp/original.php" "$installed"
+          (cd moodle && php vendor/bin/phpunit public/local/qualitytest/tests/boundary_security_test.php --filter test_activity_binding --fail-on-empty-test-suite --fail-on-warning)
+          printf '%s\n' 'restored:activity-binding' >> "$RUNNER_TEMP/dynamic-phpunit-probes/events.txt"
           echo 'Controlled missing activity binding detected.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dynamic academic rubric permission fault probe
@@ -372,10 +417,30 @@ jobs:
           fi
           cat "$tmp/probe.log"
           grep -F 'SECURITY_RUBRIC_CHANGED' "$tmp/probe.log"
+          mkdir -p "$RUNNER_TEMP/dynamic-phpunit-probes"
+          printf '%s\n' 'detected:rubric-permission' >> "$RUNNER_TEMP/dynamic-phpunit-probes/events.txt"
           cp "$tmp/original.php" "$installed"
           cmp "$tmp/original.php" "$installed"
           (cd moodle && php vendor/bin/phpunit public/local/qualitytest/tests/assessment_security_test.php --filter test_rubric_definition_boundary --fail-on-empty-test-suite --fail-on-warning)
+          printf '%s\n' 'restored:rubric-permission' >> "$RUNNER_TEMP/dynamic-phpunit-probes/events.txt"
           echo 'Controlled missing rubric permission detected; restored control passes.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarise controlled PHPUnit probe evidence
+        if: ${{ always() && inputs.pilot_negative && matrix.php == '8.3' && matrix.database == 'mariadb' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dynamic-phpunit-probes"
+          python3 source/security/dynamic_phpunit_probes.py \
+            "$RUNNER_TEMP/dynamic-phpunit-probes/events.txt" \
+            "$RUNNER_TEMP/dynamic-phpunit-probes/evidence.json" \
+            "$(git -C moodle rev-parse HEAD)"
+      - name: Upload sanitized PHPUnit probe evidence
+        if: ${{ always() && inputs.pilot_negative && matrix.php == '8.3' && matrix.database == 'mariadb' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dynamic-phpunit-probes
+          path: ${{ runner.temp }}/dynamic-phpunit-probes/evidence.json
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Record assessment limitations
         if: ${{ always() }}

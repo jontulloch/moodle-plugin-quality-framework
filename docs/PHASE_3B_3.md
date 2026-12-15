@@ -72,3 +72,98 @@ Three PHPUnit tests extend the existing assessment fixture: native add_attempt a
 
 ### 3B.3g.3 second increment
 Native rubric instance validation accepts complete valid selections, rejects missing criterion and foreign rubric level, with no filling changes during validation. Native save_grade checks gradebook override and lock using trusted fixture state, positive initial mark and unchanged grade values after protected writes. Does not assert all metadata unchanged (core may update grader/timestamps). Controlled rubric capability removal in disposable PHPUnit fixture must fail with SECURITY_RUBRIC_CHANGED, restore and rerun. Full rubric submission/instance binding, native browser grading/release/anonymity, persisted audit retention and wider academic mutation coverage remain residual assurance. CI pending; no production changes or performance budget changes.
+
+3B.3g.3 second increment verified run 49267978512; merged PR #6 as beba7a7, main CI 49272957476 passed 11/11, 48 browser tests, gate Pass/Review required, Lighthouse 0.94. New branch phase-3/integration-security from verified main.
+
+### 3B.3h.1 external function contract pilot
+Three PHPUnit tests in external_contract_test.php exercise Moodle external_api validation, explicit context restriction, course update capability, authorized course summary change, invalid input and denied operation record preservation, return schema filtering and rejection of malformed response. Example private operation is not registered as a web service; no service tokens, HTTP transport, real credentials or external requests. Does not establish authentication transport or plugin-specific integration coverage. CI pending. No quality threshold changes.
+
+3B.3h.1 initial CI 49283390248: installed browser and static checks passed, all four technical jobs failed PHPUnit. Inspected PostgreSQL cells each ran 23 tests/177 assertions, one error in response validation: native Moodle threw core\\exception\\invalid_response_exception as expected, but test imported core_external\\invalid_response_exception. Correct exception namespace; retain exact rejection and response filtering assertions. CI pending.
+
+3B.3h.1 verified CI 49290644088: 11/11 jobs; inspected PHP 8.3 MariaDB normal suite 23 tests/179 assertions; 48 browser tests; evidence gate Pass/Review required; Lighthouse 0.99, unchanged thresholds.
+
+### 3B.3h.2 first increment: simulated JSON response handling
+Three PHPUnit tests use injected deterministic callable responses, a trusted synthetic local course target and a small allowlisted label schema. Verify valid import, sequential repeat delivery without update, independent course preservation, simulated rate limit/outage/timeout and exception, recovery, bounded JSON body and invalid response rejection with full course record snapshots. No network client, service registration, live credentials or actual academic data. Sequential idempotence is not concurrent delivery protection; simulated timeout is not transport timeout enforcement; CSV, batch transactions, retry policy and plugin-specific adapters remain outstanding. CI pending.
+
+3B.3h.2 JSON increment verified CI 49312621385: 11/11 jobs, inspected PHP 8.3 MariaDB normal suite 26 tests/214 assertions, 48 browser tests, gate Pass/Review required, Lighthouse 0.97.
+
+### 3B.3h.2 second increment: CSV batch integrity
+Three PHPUnit cases cover a deliberately narrow unquoted two-column CSV contract, bounded rows/bytes, trusted target mapping, duplicate/unknown target rejection, prevalidation before writes, sequential repeat delivery, and actual delegated transaction rollback after an observed first write. Synthetic course summaries only; no network or real academic data. Not general-purpose RFC CSV parsing, concurrency control or rollback of remote side effects. CI pending.
+
+3B.3h.2 CSV increment verified CI 49320142467: 11/11 jobs, inspected PHP 8.3 MariaDB normal suite 29 tests/250 assertions, 48 browser tests, gate Pass/Review required, Lighthouse 0.93.
+
+### 3B.3h.3 first increment: minimal requests and bounded diagnostics
+Three PHPUnit cases exercise a private synthetic adapter with explicit request field selection, separate synthetic configuration argument, missing configuration preventing provider invocation, fixed diagnostic outcomes for malformed/unavailable responses and exceptions, and successful recovery. Exact response equality confirms no provider details or private local fields in returned diagnostic structures. No live transport, credential store, logging backend or real personal information; not a claim of complete credential redaction or GDPR compliance. Actual configuration storage, logging, transport and plugin-specific adoption remain residual assurance. CI pending.
+
+3B.3h.3 first increment verified CI 49325321441: 11/11 jobs, inspected PHP 8.3 MariaDB normal suite 32 tests/262 assertions, 48 browser tests, gate Pass/Review required, Lighthouse 0.94.
+
+### 3B.3h.3 final pilot increment
+Three additional PHPUnit cases: administrative configuration-presence response guarded by moodle/site:config, real synthetic Moodle config storage and removal; teacher/student denial, no value returned; actual disposable JSON-lines diagnostic file with exact bounded contents and synthetic configuration/private-note/email exclusion; native Assignment grade and submission snapshots preserved during simulated review outage. These are example boundaries, not encryption-at-rest, general Moodle configuration secrecy, production log backend coverage, actual provider transport or GDPR certification. The review adapter is intentionally read-only; transaction rollback is covered separately in CSV cases. CI pending. Residual production credential storage, actual log routing/retention/access, real transport and plugin adoption remain open. No production changes or budget changes.
+
+3B.3h.3 final pilot verified CI 49328250294: 11/11 jobs, inspected PHP 8.3 MariaDB 35 normal tests/280 assertions, 48 installed browser tests, gate Pass/Review required, Lighthouse 0.91.
+
+### 3B.3i.1a evidence catalogue and contract
+Versioned catalogue maps 34 named PHPUnit fixture methods and seven named installed browser tests to objectives, expected outcomes and limitations. Execution schema defines revision/run/attempt/environment and individual result status. Catalogue is not execution evidence; no results are generated or inferred by this increment. Controlled probes, actual structured capture, completeness/provenance validation and reporting follow. No enforcement or budget changes.
+
+3B.3i.1a CI 49335035990 passed all 11 jobs; catalogue/schema are definitions, not execution evidence.
+
+### 3B.3i.1b normal PHPUnit execution capture
+Pilot-only existing normal PHPUnit command adds upstream supported --log-junit (fixed workspace junit.xml). Extract named cases before any mutation probes, record exact run/attempt/checkout revision and Moodle git revision, matrix and bounded status messages. Missing, duplicate, skipped, assertion-free or nonzero suite evidence cannot pass. Upload only sanitized JSON per cell, never raw XML; normal exit code preserved. Parser unit tests run in existing security job. Evidence completeness enforcement, report integration, exact patch versions and browser/probe capture follow; no existing thresholds relaxed. CI pending.
+
+3B.3i.1b verified in run 49339357195 (#65): all 11 jobs passed (job-level verification).
+
+### Academic residual regression carried forward
+Transfer the independent rubric draft association test from the retired dynamic-security branch into the active integration branch, using persisted record lookups instead of unverified instance accessors. Register the new test in the evidence catalogue. Positive record isolation only; no native HTTP authorization or untrusted instance-reference rejection claim. No production changes or threshold changes. CI pending.
+
+Carried-forward academic regression verified in run 49342435535 (#67): all 11 jobs passed (job-level verification).
+
+### 3B.3i.1c normal browser execution capture
+Extract seven named session-security Playwright outcomes from the existing normal-suite JSON report before any controlled HTTP fault probes. Match catalogue source, title and project; classify missing, duplicate, skipped, repeated, failed and nonzero-suite results conservatively. Retain fixed diagnostic text only in the new sanitized evidence artifact, with run, attempt, checkout and Moodle revisions and pilot environment. Preserve the normal suite exit code and existing performance/security thresholds. Existing browser reports and their retention are unchanged; this does not establish complete artifact privacy. Parser regression tests execute in the existing security job. CI pending; actual report path normalization and per-case evidence completeness must be verified. Controlled-probe evidence, aggregation and enforcement remain subsequent increments.
+
+3B.3i.1c verified run 49344715616 (#71): 11/11 jobs, browser evidence extraction logged seven Pass, zero Fail/Partial/Untested; upload step successful. Runs #68–70 superseded by sequential commits. Subsequent changes prepared as one branch update where supported.
+
+### 3B.3i.1d first increment: controlled browser probe evidence
+Record fixed detection checkpoints after existing exact assertion marker checks and restoration checkpoints after existing restored-control tests. Six synthetic browser probes; three request-integrity probes share one restored control. Independent bounded JSON artifact with revision/run/attempt/environment; no raw probe log or secrets in the new artifact. Missing checkpoints remain Untested; detection without restored control is Partial; explicit probe failure is still enforced by existing workflow, not inferred from absent checkpoints. No changes to deliberate fault operations, test assertions, or performance thresholds. Parser unit tests in existing security job. PHPUnit probe evidence, explicit failure classification, artifact provenance/completeness enforcement and consolidated reporting remain subsequent increments. CI pending.
+
+3B.3i.1d browser increment verified in run 49508884380 (#72): all 11 jobs passed; browser probe evidence logged six Pass, zero Partial or Untested. Single atomic commit triggered one run.
+
+### 3B.3i.1d second increment: controlled PHPUnit probe evidence
+Record fixed detection and restored-control checkpoints for three existing disposable PHPUnit fault probes in the designated PHP 8.3/MariaDB cell. Add explicit byte restoration and positive reruns for the capability and activity-binding probes, retaining existing rubric restored control. Separate bounded evidence artifact and parser regression tests; no raw logs in the new artifact. Existing mutation operations and assertion markers unchanged. Missing checkpoints cannot pass; failures remain enforced by existing workflow, explicit classification and aggregate gates follow. No production changes or budget changes. CI pending.
+
+3B.3i.1d PHPUnit increment verified run 49510468708 (#73): 11/11 jobs, three controlled PHPUnit probe Pass, zero Partial/Untested.
+
+### 3B.3i.2 first increment: advisory evidence validation
+Download seven named dynamic artifacts from the current run into separate directories. Validate exact expected file, catalogue coverage, unique JSON keys and result IDs, fixed envelope, checkout SHA (PR merge revision), run and attempt, expected runner/PHP/database, Moodle SHA format, statuses and consistent probe checkpoints. Emit bounded advisory JSON without raw diagnostic values. Missing or invalid evidence yields Review required, not Pass; the existing release gates are unchanged. Exact Moodle revision equality between jobs, independent artifact authenticity, actual PHP/database patch versions, partial rerun policy and report presentation remain outstanding. Unit tests run in the existing security job. CI pending.
+
+3B.3i.2 first increment verified run 49527788195 (#74): 11/11 jobs, seven required dynamic artifacts Pass in validator logs (156 expected records).
+
+### 3B.3i.2b first provenance hardening increment
+Require consistent Moodle source revision among valid required artifacts and compare artifact names and originating run IDs against GitHub Actions run-scoped artifact metadata. Duplicate, expired, missing or wrong-run metadata yields Review required. Strict current-attempt policy retained: partial reruns with mixed attempts require full rerun. Metadata lookup failure cannot produce Pass. Advisory only; metadata is not cryptographic content attestation and exact runtime PHP/database patch versions remain outstanding. Unit regression cases cover mismatched Moodle revision, missing/duplicate/wrong-run metadata. No existing gates or budgets changed. CI pending.
+
+3B.3i.2b verified run 49533131937 (#75): all 11 jobs and seven advisory evidence artifacts Pass.
+
+### 3B.3i.2c runtime environment verification
+Collect PHP runtime, local database server version, Moodle source release/build, installed Playwright package and launched Chromium version once per job, before the normal suites. Attach bounded version metadata to all seven artifacts; verify configured version families, Moodle release/build consistency and normal/probe job metadata equality. Missing runtime information requires advisory review. No external calls, production changes or threshold changes. Browser version is sampled from a separate launch in the same job; versions are not independent attestation or exact dependency lockfiles. CI pending.
+
+3B.3i.2c run 49534620801 (#76): all 11 CI jobs passed, but advisory runtime validation returned Review required for all seven artifacts. Collector logs identified an undefined MATURITY_STABLE constant when executing public/version.php without Moodle bootstrap. Correction: read literal release/build assignments directly, with bounded source size and rejection of missing/ambiguous assignments; preserve exact build text and avoid executing the PHP file. Regression tests cover maturity constant, legacy path, integer build and invalid assignments. Confirmed synthetic database credentials match existing workflow service definitions. Existing runtime validation requirements unchanged; correction awaits CI.
+
+3B.3i.2c correction verified run 49537918373 (#77): 11/11 jobs and all seven dynamic artifacts Pass, including runtime validation.
+
+### 3B.3i.3a plain-English consolidated reporting
+Add dynamic security assurance summary row and detail section to consolidated index.html, separately presenting normal assessment objectives, limitations, controlled fault detection/restoration and validated runtime versions. Recheck each artifact against current revision/run/attempt and the advisory validation result; unverified artifacts never displayed as Pass. Use escaped text and semantic tables, no extra libraries. Counts are execution records, not independent tests or compliance percentages. Artifact-level conservative withholding of individual failed/partial observations is intentional until the actionable findings increment. No release gate or threshold changes. CI pending.
+
+3B.3i.3a run 49539416730 (#78) passed; consolidated report artifact 16878979566 was available and user confirmed report appearance. Visual redesign deferred at user request.
+
+### 3B.3i.3b first increment: coverage and actionable evidence findings
+Add domain-level expected/verified/unverified execution record counts and fixed, plain-language actions for recognized validation issues. Do not echo untrusted diagnostic text or promote invalid evidence to Pass. Unknown reasons receive generic review guidance. Retain existing visual design and conservative artifact-level presentation. Individual failed-result reporting with separate integrity/outcome validation remains a possible refinement; no release gates changed. Regression test covers stale evidence guidance and suppression of unrecognized diagnostic text. CI pending.
+
+3B.3i.3b verified run 49541645767 (#79): 11/11 jobs, 7/7 dynamic artifact validation Pass, 33 reporting/accessibility regression tests, consolidated artifact 16880522738 uploaded.
+
+### 3B.3i.4 mandatory dynamic evidence regression gate
+Enable explicit --enforce in consolidated pilot only; validator writes review evidence before returning nonzero on any required artifact failure. Missing metadata cannot pass in mandatory mode. Existing report generation/upload remains always(), and mandatory unverified evidence appears as Fail in the summary, not as a claim of a discovered production vulnerability. Regression tests exercise missing/stale/duplicate/malformed evidence, unsuccessful statuses, expired metadata, runtime and Moodle revision mismatches, incomplete controlled detection/restoration and CLI failure with retained evidence. Existing security assertions and performance budgets unchanged. Full workflow rerun required after incomplete attempts. CI pending. Branch protection is separate from workflow enforcement; no changes to main or repository rulesets.
+
+
+3B.3i.4 verified run 49554722216 (#80), 15 December 2026: 11/11 jobs; mandatory --enforce step Pass, 7/7 dynamic artifacts, 76 security regression tests and 34 reporting/accessibility regression tests successful. Consolidated report artifact 16887346130 uploaded; temporary artifact retention applies.
+
+## 3B.3i.5 milestone review
+See [dynamic security milestone review](PHASE_3B_3_MILESTONE.md). Phase 3B.3 pilot acceptance objectives are met at the verified predecessor revision; final documentation commit and post-merge verification remain outstanding. This is not completion of all Phase 3B architecture workstreams, production security or institutional approval.
