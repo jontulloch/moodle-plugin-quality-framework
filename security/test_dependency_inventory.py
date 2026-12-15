@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from dependency_inventory import classify
 from dependency_packages import extract, collect_packages
+from dependency_references import extract_references, collect_references
 import json
 
 
@@ -85,6 +86,46 @@ class InventoryTest(unittest.TestCase):
             (root / "package.json").symlink_to(root / "outside")
             packages, coverage = collect_packages(root, classify(root, ["package.json"]), 1000)
             self.assertEqual([], packages)
+            self.assertEqual("Review required", coverage[0]["status"])
+
+
+    def test_moodle_reference_candidates(self):
+        text = "$plugin->requires = 2026042000;\n$plugin->dependencies = ['mod_assign' => 2026042000, 'local_example' => ANY_VERSION];"
+        rows, issues = extract_references("plugin/version.php", text)
+        self.assertEqual(["moodle", "mod_assign", "local_example"], [r["name"] for r in rows])
+        self.assertIsNone(rows[2]["declaredVersion"])
+        self.assertTrue(all(r["resolvedVersion"] is None for r in rows))
+        self.assertTrue(issues)
+        rows, issues = extract_references("version.php", "$plugin->dependencies = get_dependencies();")
+        self.assertEqual([], rows)
+        self.assertIn("Unsupported or ambiguous Moodle dependency declaration", issues)
+
+    def test_bundled_metadata_and_xml_rejection(self):
+        rows, issues = extract_references("thirdpartylibs.xml",
+            "<libraries><library><name>Example library</name><version>1.2.3</version></library></libraries>")
+        self.assertEqual("Example library", rows[0]["name"])
+        self.assertEqual("1.2.3", rows[0]["declaredVersion"])
+        self.assertTrue(issues)
+        rows, issues = extract_references("thirdpartylibs.xml", "<!DOCTYPE libraries [<!ENTITY x SYSTEM 'file:///private'>]><libraries/>")
+        self.assertEqual([], rows)
+        self.assertTrue(issues)
+
+    def test_workflow_reference_candidates(self):
+        text = ("steps:\n  - uses: actions/checkout@" + "a" * 40 +
+                "\n  - uses: ./ .github/workflows/test.yml\n  - uses: ./.github/workflows/test.yml"
+                "\n  image: mariadb:10.11\n  image: " + "$" + "{{ matrix.image }}\n")
+        rows, issues = extract_references(".github/workflows/test.yml", text)
+        self.assertEqual(["github-action", "local-workflow", "container-image"], [r["kind"] for r in rows])
+        self.assertEqual("commit-shaped reference", rows[0]["pin"])
+        self.assertEqual("mutable or unknown", rows[2]["pin"])
+        self.assertIn("Unsupported or dynamic container reference", issues)
+
+    def test_reference_coverage_keeps_unsupported_indicators(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "yarn.lock").write_text("ignored")
+            rows, coverage = collect_references(root, classify(root, ["yarn.lock"]), 1000)
+            self.assertEqual([], rows)
             self.assertEqual("Review required", coverage[0]["status"])
 
 
