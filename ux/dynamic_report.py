@@ -75,7 +75,7 @@ def render(root, catalog, revision, run, attempt):
     findings = []
     if (isinstance(validation, dict) and validation.get("testedRevision") == revision
             and validation.get("runId") == run and validation.get("runAttempt") == attempt
-            and validation.get("mode") == "advisory" and isinstance(validation.get("artifacts"), list)):
+            and validation.get("mode") in ("advisory", "mandatory") and isinstance(validation.get("artifacts"), list)):
         for name in specs:
             matches = [a for a in validation["artifacts"] if isinstance(a, dict) and a.get("artifact") == name]
             trusted[name] = len(matches) == 1 and matches[0].get("status") == "Pass" and matches[0].get("issues") == []
@@ -121,8 +121,10 @@ def render(root, catalog, revision, run, attempt):
                 normal.append((labels[key], environment, status,
                                "Named test met its criteria" if valid else "Evidence not verified",
                                " ".join(expected[key])))
-    status = "Pass" if valid_count == total else "Partial"
-    summary = f"{valid_count} of {total} required execution records verified. Advisory validation only."
+    mandatory = isinstance(validation, dict) and validation.get("mode") == "mandatory"
+    status = "Pass" if valid_count == total else "Fail" if mandatory else "Partial"
+    mode_note = "Mandatory dynamic evidence gate." if mandatory else "Advisory validation only."
+    summary = f"{valid_count} of {total} required execution records verified. {mode_note}"
     coverage_rows = [(name, str(counts[0]), str(counts[1]), str(counts[1] - counts[0]))
                      for name, counts in sorted(coverage.items())]
     findings_detail = (table(("Evidence artifact", "Reason for review", "Recommended action"), findings)

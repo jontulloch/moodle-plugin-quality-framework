@@ -2,10 +2,13 @@
 import copy
 import json
 import tempfile
+import subprocess
+import sys
+import os
 import unittest
 from pathlib import Path
 
-from dynamic_evidence_validate import expected_artifacts, validate, validate_record
+from dynamic_evidence_validate import expected_artifacts, validate, validate_record, gate_exit_code
 
 REV = "a" * 40
 CATALOG = {"assessments": [
@@ -110,6 +113,77 @@ class DynamicEvidenceValidationTest(unittest.TestCase):
         bad = record(spec)
         bad["runtime"] = None
         self.assertTrue(validate_record(bad, spec, REV, "123", 1))
+
+
+    def test_mandatory_gate_rejects_each_invalid_condition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            specs = expected_artifacts(CATALOG)
+            metadata = []
+            for name, spec in specs.items():
+                path = root / name / spec[-1]
+                path.parent.mkdir()
+                path.write_text(json.dumps(record(spec)))
+                metadata.append({"name": name, "expired": False, "workflow_run": {"id": 123}})
+            def check(expected, entries=metadata, attempt=1):
+                result = validate(root, CATALOG, REV, "123", attempt, entries, enforce=True)
+                self.assertEqual("mandatory", result["mode"])
+                self.assertEqual(expected, gate_exit_code(result))
+            check(0)
+            check(1, [])
+            check(1, None)
+            check(1, metadata + metadata[:1])
+            check(1, metadata, 2)
+            expired = copy.deepcopy(metadata)
+            expired[0]["expired"] = True
+            check(1, expired)
+            for name, mutations in (
+                ("dynamic-browser-normal", [
+                    lambda r: r["results"][0].update(status="Fail"),
+                    lambda r: r["results"][0].update(status="Partial"),
+                    lambda r: r["results"][0].update(status="Untested"),
+                    lambda r: r.update(results=[]),
+                    lambda r: r["results"].append(copy.deepcopy(r["results"][0])),
+                    lambda r: r.update(testedRevision="b" * 40),
+                    lambda r: r.update(runId="999"),
+                    lambda r: r["runtime"].update(phpVersion="8.4.1"),
+                    lambda r: r["environment"].update(moodleRevision="b" * 40),
+                ]),
+                ("dynamic-phpunit-probes", [
+                    lambda r: r["results"][0].update(status="Untested", detected=False, restoredControlPassed=False),
+                    lambda r: r["results"][0].update(status="Partial", restoredControlPassed=False),
+                ]),
+            ):
+                spec = specs[name]
+                path = root / name / spec[-1]
+                for mutate in mutations:
+                    with self.subTest(artifact=name, mutation=mutate):
+                        bad = record(spec)
+                        mutate(bad)
+                        path.write_text(json.dumps(bad))
+                        check(1)
+                path.write_text(json.dumps(record(spec)))
+            path = root / "dynamic-browser-normal" / "browser.json"
+            path.write_text('{"schemaVersion":1,"schemaVersion":1}')
+            check(1)
+            path.unlink()
+            check(1)
+            path.write_text(json.dumps(record(specs["dynamic-browser-normal"])))
+            check(0)
+
+    def test_cli_writes_evidence_before_nonzero_exit(self):
+        script = Path(__file__).with_name("dynamic_evidence_validate.py").resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            metadata = root / "metadata.json"
+            metadata.write_text("[]")
+            env = dict(os.environ, GITHUB_SHA=REV, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1")
+            completed = subprocess.run([sys.executable, str(script), str(root), str(metadata), "--enforce"],
+                                       cwd=script.parents[1], env=env, capture_output=True, text=True)
+            self.assertEqual(1, completed.returncode, completed.stderr)
+            evidence = json.loads((root / "dynamic-evidence-validation.json").read_text())
+            self.assertEqual("Review required", evidence["status"])
+            self.assertEqual("mandatory", evidence["mode"])
 
 
 if __name__ == "__main__":

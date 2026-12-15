@@ -1,4 +1,4 @@
-"""Validate completeness and provenance of synthetic dynamic evidence (advisory)."""
+"""Validate completeness and provenance of synthetic dynamic evidence."""
 import json
 import os
 import re
@@ -106,10 +106,12 @@ def unique_object(pairs):
     return out
 
 
-def validate(root, catalog, revision, run, attempt, metadata=None):
+def validate(root, catalog, revision, run, attempt, metadata=None, enforce=False):
     if (not re.fullmatch(r"[a-f0-9]{40}", revision) or
             not re.fullmatch(r"[1-9][0-9]*", run) or attempt < 1):
         raise ValueError("Invalid expected provenance")
+    if enforce and metadata is None:
+        metadata = []
     checks = []
     revisions = {}
     runtimes = {}
@@ -159,7 +161,7 @@ def validate(root, catalog, revision, run, attempt, metadata=None):
             if check["artifact"] in runtimes:
                 check["issues"].append("Moodle release or build differs")
                 check["status"] = "Review required"
-    return {"schemaVersion": 1, "mode": "advisory", "testedRevision": revision,
+    return {"schemaVersion": 1, "mode": "mandatory" if enforce else "advisory", "testedRevision": revision,
             "runId": run, "runAttempt": attempt,
             "status": "Pass" if all(c["status"] == "Pass" for c in checks) else "Review required",
             "moodleRevisions": sorted(set(revisions.values())),
@@ -168,8 +170,13 @@ def validate(root, catalog, revision, run, attempt, metadata=None):
             "artifacts": checks}
 
 
+def gate_exit_code(result):
+    return 0 if result.get("mode") == "mandatory" and result.get("status") == "Pass" else 1
+
+
 def main():
     root = Path(sys.argv[1])
+    enforce = "--enforce" in sys.argv[3:]
     catalog = json.loads(Path("security/dynamic-assessments.json").read_text())
     metadata = []
     try:
@@ -183,12 +190,13 @@ def main():
     except (OSError, ValueError, TypeError, IndexError):
         pass
     result = validate(root, catalog, os.environ["GITHUB_SHA"], os.environ["GITHUB_RUN_ID"],
-                      int(os.environ["GITHUB_RUN_ATTEMPT"]), metadata)
+                      int(os.environ["GITHUB_RUN_ATTEMPT"]), metadata, enforce=enforce)
     (root / "dynamic-evidence-validation.json").write_text(json.dumps(result, indent=2) + "\n")
     print("Dynamic evidence validation:", result["status"])
     for check in result["artifacts"]:
         print(check["artifact"], check["status"], "; ".join(check["issues"]))
+    return gate_exit_code(result) if enforce else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

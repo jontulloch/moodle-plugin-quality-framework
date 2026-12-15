@@ -159,7 +159,7 @@ for label,note,action in [
     add(label,"Untested",note,action)
 
 dynamic_status, dynamic_summary, dynamic_detail = dynamic_report(root)
-add("Dynamic security assurance (advisory)", dynamic_status, dynamic_summary)
+add("Dynamic security assurance", dynamic_status, dynamic_summary)
 statuses=[s for _,s,_,_ in rows]
 decision="Blocked: automated assessment failed" if "Fail" in statuses else "Review required: outstanding evidence" if any(s!="Pass" for s in statuses) else "Automated evidence complete; formal approval separate"
 counts=" · ".join(f"{s}: {statuses.count(s)}" for s in ("Pass","Partial","Fail","Untested"))

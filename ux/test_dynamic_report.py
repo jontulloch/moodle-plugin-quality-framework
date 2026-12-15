@@ -41,6 +41,22 @@ class DynamicReportTest(unittest.TestCase):
         self.assertIn("run the entire workflow again", detail)
         self.assertNotIn("secret", detail)
 
+    def test_mandatory_review_is_reported_as_failure(self):
+        catalog = {"assessments": [
+            {"id": "a", "runner": "phpunit", "objective": "Check permissions", "limitations": ["Synthetic only"]},
+            {"id": "b", "runner": "playwright", "objective": "Check browser", "limitations": ["Synthetic only"]},
+        ]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "dynamic-evidence-validation.json").write_text(json.dumps({
+                "testedRevision": "a" * 40, "runId": "123", "runAttempt": 1,
+                "mode": "mandatory", "status": "Review required", "artifacts": []
+            }))
+            status, summary, detail = render(root, catalog, "a" * 40, "123", 1)
+        self.assertEqual("Fail", status)
+        self.assertIn("Mandatory dynamic evidence gate", summary)
+        self.assertIn("Not verified", detail)
+
     def test_html_is_escaped(self):
         output = table(("Header",), [("<script>alert(1)</script>",)])
         self.assertNotIn("<script>", output)
