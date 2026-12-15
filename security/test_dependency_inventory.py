@@ -333,5 +333,46 @@ class InventoryTest(unittest.TestCase):
             self.assertTrue(result["blockers"])
 
 
+    def test_audit_boundary_stages_only_synthetic_inputs(self):
+        from dependency_audit_boundary import staged_fixture
+        manifest = '{"dependencies":{"example":"1.2.3"}}'
+        lock = '{"lockfileVersion":3,"packages":{"":{"dependencies":{"example":"1.2.3"}},"node_modules/example":{"version":"1.2.3"}}}'
+        with staged_fixture("npm", manifest, lock) as work:
+            self.assertEqual({"package.json", "package-lock.json"}, {p.name for p in work.iterdir()})
+            self.assertEqual(json.loads(manifest), json.loads((work / "package.json").read_text()))
+        self.assertFalse(work.exists())
+
+    def test_audit_boundary_rejects_unsupported_inputs(self):
+        from dependency_audit_boundary import prepare
+        manifest = {"dependencies": {"example": "1.2.3"}}
+        lock = {"lockfileVersion": 3, "packages": {"": manifest, "node_modules/example": {"version": "1.2.3"}}}
+        cases = [
+            (dict(manifest, scripts={"install": "unexpected"}), lock),
+            (dict(manifest, workspaces=["child"]), lock),
+            (manifest, dict(lock, extra="unexpected")),
+            (manifest, dict(lock, packages={"": manifest, "node_modules/example": {"version": "1.2.3", "resolved": "https://example.invalid/private"}})),
+            (manifest, dict(lock, packages={"": manifest, "node_modules/example": {"version": "2.0.0"}})),
+            ({"dependencies": {"private": "1.2.3"}}, lock),
+            (manifest, dict(lock, packages={"": manifest, "../example": {"version": "1.2.3"}})),
+        ]
+        for m, l in cases:
+            with self.assertRaises(ValueError):
+                prepare("npm", json.dumps(m), json.dumps(l))
+        with self.assertRaises(ValueError):
+            prepare("npm", " " * 65537, "{}")
+        with self.assertRaises(ValueError):
+            prepare("npm", '{"dependencies":{},"dependencies":{}}', "{}")
+
+    def test_audit_boundary_composer_fixture(self):
+        from dependency_audit_boundary import prepare
+        manifest = '{"require":{"example/library":"1.2.3"}}'
+        lock = '{"packages":[{"name":"example/library","version":"1.2.3"}],"packages-dev":[]}'
+        self.assertEqual({"composer.json", "composer.lock"}, set(prepare("composer", manifest, lock)))
+        with self.assertRaises(ValueError):
+            prepare("composer", '{"repositories":[],"require":{"example/library":"1.2.3"}}', lock)
+        with self.assertRaises(ValueError):
+            prepare("composer", manifest, '{"packages":[{"name":"example/library","version":"1.2.3","type":"composer-plugin"}],"packages-dev":[]}')
+
+
 if __name__ == "__main__":
     unittest.main()
