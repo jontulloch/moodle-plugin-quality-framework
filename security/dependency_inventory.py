@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 from pathlib import Path, PurePosixPath
+from dependency_packages import collect_packages
 
 MAX_FILES = 1000
 MAX_BYTES = 2_000_000
@@ -73,20 +74,23 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    result = {"schemaVersion": 1, "scope": "tracked checkout discovery only",
+    result = {"schemaVersion": 2, "scope": "tracked checkout discovery and supported package extraction",
               "testedRevision": os.getenv("GITHUB_SHA", ""),
               "runId": os.getenv("GITHUB_RUN_ID", ""),
               "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""),
-              "status": "Review required", "records": []}
+              "status": "Review required", "records": [], "packages": [], "extraction": []}
     try:
         result["records"] = classify(args.root.resolve(), tracked(args.root))
         result["status"] = "Discovery complete"
+        result["packages"], result["extraction"] = collect_packages(args.root.resolve(), result["records"], MAX_BYTES)
     except (OSError, ValueError, subprocess.SubprocessError):
         result["status"] = "Review required"
         result["reason"] = "Discovery failed or exceeded limits"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("Dependency discovery:", result["status"], "-", len(result["records"]), "file indicators")
+    print("Package extraction:", len(result["packages"]), "observations;",
+          sum(item["status"] == "Review required" for item in result["extraction"]), "sources require review")
     return 0
 
 
