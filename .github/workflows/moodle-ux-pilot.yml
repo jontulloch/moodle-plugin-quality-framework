@@ -64,6 +64,10 @@ jobs:
         run: |
           npm install --ignore-scripts --no-audit
           npx playwright install --with-deps chromium
+      - name: Capture installed browser runtime versions
+        env:
+          DYNAMIC_DB_PASSWORD: synthetic-db-password
+        run: python3 security/dynamic_runtime.py moodle mariadb playwright
       - name: Test installed Moodle
         working-directory: ux
         run: |

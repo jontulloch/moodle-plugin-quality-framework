@@ -116,6 +116,11 @@ jobs:
         env:
           DB: ${{ matrix.database }}
           MOODLE_BRANCH: MOODLE_502_STABLE
+      - name: Capture pilot runtime versions
+        if: ${{ inputs.pilot_negative && steps.install.outcome == 'success' }}
+        env:
+          DB_MATRIX: ${{ matrix.database }}
+        run: python3 source/security/dynamic_runtime.py moodle "$DB_MATRIX" phpunit
       - name: Report available checks and test coverage
         id: coverage
         env:

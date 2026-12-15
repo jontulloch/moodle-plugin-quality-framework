@@ -5,6 +5,8 @@ import re
 import sys
 from pathlib import Path
 
+from dynamic_runtime import load_runtime
+
 PROBES = ("capability", "activity-binding", "rubric-permission")
 MAX_BYTES = 4096
 
@@ -55,6 +57,7 @@ def main():
         "runAttempt": attempt,
         "environment": {"runner": "phpunit", "php": "8.3", "database": "mariadb",
                         "moodleRevision": moodle},
+        "runtime": load_runtime(),
         "results": extract(raw),
     }
     Path(output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

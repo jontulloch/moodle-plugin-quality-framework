@@ -11,7 +11,8 @@
     "runId",
     "runAttempt",
     "environment",
-    "results"
+    "results",
+    "runtime"
   ],
   "properties": {
     "schemaVersion": {
@@ -107,6 +108,48 @@
               "maxLength": 500
             }
           }
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phpVersion",
+        "databaseVersion",
+        "moodleRelease",
+        "moodleBuild"
+      ],
+      "properties": {
+        "phpVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "databaseVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "moodleRelease": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "moodleBuild": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "playwrightVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "chromiumVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
         }
       }
     }

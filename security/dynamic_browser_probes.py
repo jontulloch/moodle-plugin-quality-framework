@@ -5,6 +5,8 @@ import re
 import sys
 from pathlib import Path
 
+from dynamic_runtime import load_runtime
+
 PROBES = (
     "missing-key", "wrong-method", "late-key", "file-owner", "file-group", "feedback-release",
 )
@@ -57,6 +59,7 @@ def main():
         "runAttempt": attempt,
         "environment": {"runner": "playwright", "php": "8.3", "database": "mariadb",
                         "moodleRevision": moodle},
+        "runtime": load_runtime(),
         "results": extract(raw),
     }
     Path(output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

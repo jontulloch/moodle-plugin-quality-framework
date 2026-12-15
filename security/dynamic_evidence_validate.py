@@ -5,13 +5,14 @@ import re
 import sys
 from pathlib import Path
 
+from dynamic_runtime import valid_runtime
 from dynamic_browser_probes import PROBES as BROWSER_PROBES
 from dynamic_phpunit_probes import PROBES as PHPUNIT_PROBES
 
 STATUSES = ("Pass", "Fail", "Partial", "Untested")
 MAX_BYTES = 1_000_000
 BASE_KEYS = {"schemaVersion", "component", "scope", "testedRevision", "runId",
-             "runAttempt", "environment", "results"}
+             "runAttempt", "environment", "runtime", "results"}
 
 
 def expected_artifacts(catalog):
@@ -60,6 +61,8 @@ def validate_record(record, spec, revision, run, attempt):
             or not isinstance(env["moodleRevision"], str)
             or not re.fullmatch(r"[a-f0-9]{40}", env["moodleRevision"])):
         errors.append("Invalid execution environment")
+    if not valid_runtime(record["runtime"], php, db, runner == "playwright"):
+        errors.append("Missing or inconsistent runtime versions")
     rows = record["results"]
     if not isinstance(rows, list):
         return errors + ["Invalid results collection"]
@@ -109,6 +112,7 @@ def validate(root, catalog, revision, run, attempt, metadata=None):
         raise ValueError("Invalid expected provenance")
     checks = []
     revisions = {}
+    runtimes = {}
     for name, spec in expected_artifacts(catalog).items():
         directory = root / name
         paths = list(directory.rglob("*.json")) if directory.is_dir() else []
@@ -123,6 +127,7 @@ def validate(root, catalog, revision, run, attempt, metadata=None):
                 errors = validate_record(record, spec, revision, run, attempt)
                 if not errors:
                     revisions[name] = record['environment']['moodleRevision']
+                    runtimes[name] = record['runtime']
             except (OSError, ValueError, TypeError, RecursionError):
                 errors = ["Unreadable or invalid evidence JSON"]
         if metadata is not None:
@@ -142,11 +147,24 @@ def validate(root, catalog, revision, run, attempt, metadata=None):
             if check["artifact"] in revisions:
                 check["issues"].append("Moodle revision differs across required artifacts")
                 check["status"] = "Review required"
+    for normal, probe in (("dynamic-browser-normal", "dynamic-browser-probes"),
+                          ("dynamic-phpunit-8.3-mariadb", "dynamic-phpunit-probes")):
+        if normal in runtimes and probe in runtimes and runtimes[normal] != runtimes[probe]:
+            for check in checks:
+                if check["artifact"] in (normal, probe):
+                    check["issues"].append("Normal and probe runtime versions differ")
+                    check["status"] = "Review required"
+    if len({(r["moodleRelease"], r["moodleBuild"]) for r in runtimes.values()}) > 1:
+        for check in checks:
+            if check["artifact"] in runtimes:
+                check["issues"].append("Moodle release or build differs")
+                check["status"] = "Review required"
     return {"schemaVersion": 1, "mode": "advisory", "testedRevision": revision,
             "runId": run, "runAttempt": attempt,
             "status": "Pass" if all(c["status"] == "Pass" for c in checks) else "Review required",
             "moodleRevisions": sorted(set(revisions.values())),
             "rerunPolicy": "All required artifacts must be from the current attempt",
+            "runtimeVersions": runtimes,
             "artifacts": checks}
 
 

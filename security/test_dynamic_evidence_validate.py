@@ -19,6 +19,11 @@ def record(spec):
     value = {"schemaVersion": 1, "component": "local_qualitytest", "scope": "synthetic-pilot",
              "testedRevision": REV, "runId": "123", "runAttempt": 1,
              "environment": {"runner": runner, "php": php, "database": db, "moodleRevision": REV}}
+    value["runtime"] = {"phpVersion": php + ".1",
+                        "databaseVersion": "10.11.8-MariaDB" if db == "mariadb" else "16.6",
+                        "moodleRelease": "5.2+ (Build: 20261215)", "moodleBuild": "2026042000.01"}
+    if runner == "playwright":
+        value["runtime"].update(playwrightVersion="1.56.1", chromiumVersion="141.0.7390.37")
     if kind:
         value["kind"] = kind
         value["results"] = [{"probeId": key, "status": "Pass", "detected": True,
@@ -94,6 +99,17 @@ class DynamicEvidenceValidationTest(unittest.TestCase):
             bad["environment"]["moodleRevision"] = "b" * 40
             path.write_text(json.dumps(bad))
             self.assertEqual("Review required", validate(root, CATALOG, REV, "123", 1, metadata)["status"])
+
+    def test_runtime_mismatch(self):
+        spec = expected_artifacts(CATALOG)["dynamic-browser-normal"]
+        for key, value in (("phpVersion", "8.4.1"), ("databaseVersion", "16.6"),
+                           ("moodleBuild", "unknown"), ("chromiumVersion", "")):
+            bad = record(spec)
+            bad["runtime"][key] = value
+            self.assertTrue(validate_record(bad, spec, REV, "123", 1))
+        bad = record(spec)
+        bad["runtime"] = None
+        self.assertTrue(validate_record(bad, spec, REV, "123", 1))
 
 
 if __name__ == "__main__":

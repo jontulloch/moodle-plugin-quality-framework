@@ -139,3 +139,8 @@ Download seven named dynamic artifacts from the current run into separate direct
 
 ### 3B.3i.2b first provenance hardening increment
 Require consistent Moodle source revision among valid required artifacts and compare artifact names and originating run IDs against GitHub Actions run-scoped artifact metadata. Duplicate, expired, missing or wrong-run metadata yields Review required. Strict current-attempt policy retained: partial reruns with mixed attempts require full rerun. Metadata lookup failure cannot produce Pass. Advisory only; metadata is not cryptographic content attestation and exact runtime PHP/database patch versions remain outstanding. Unit regression cases cover mismatched Moodle revision, missing/duplicate/wrong-run metadata. No existing gates or budgets changed. CI pending.
+
+3B.3i.2b verified run 49533131937 (#75): all 11 jobs and seven advisory evidence artifacts Pass.
+
+### 3B.3i.2c runtime environment verification
+Collect PHP runtime, local database server version, Moodle source release/build, installed Playwright package and launched Chromium version once per job, before the normal suites. Attach bounded version metadata to all seven artifacts; verify configured version families, Moodle release/build consistency and normal/probe job metadata equality. Missing runtime information requires advisory review. No external calls, production changes or threshold changes. Browser version is sampled from a separate launch in the same job; versions are not independent attestation or exact dependency lockfiles. CI pending.

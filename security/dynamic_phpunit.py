@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 
+from dynamic_runtime import load_runtime
+
 MAX_XML_BYTES = 2_000_000
 
 
@@ -73,6 +75,7 @@ def main():
         "schemaVersion": 1, "component": "local_qualitytest", "scope": "synthetic-pilot",
         "testedRevision": revision, "runId": run, "runAttempt": attempt,
         "environment": {"runner": "phpunit", "php": php, "database": db, "moodleRevision": moodle},
+        "runtime": load_runtime(),
         "results": extract(json.loads(Path(catalog).read_text()), raw, int(code)),
     }
     Path(output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

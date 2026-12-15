@@ -6,6 +6,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from dynamic_runtime import load_runtime
+
 MAX_JSON_BYTES = 8_000_000
 
 
@@ -88,6 +90,7 @@ def main():
         "testedRevision": revision, "runId": run, "runAttempt": attempt,
         "environment": {"runner": "playwright", "php": "8.3", "database": "mariadb",
                         "moodleRevision": moodle},
+        "runtime": load_runtime(),
         "results": extract(json.loads(Path(catalog).read_text()), raw, int(code)),
     }
     Path(output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
