@@ -564,5 +564,32 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(1, opener.open.call_count)
 
 
+    def test_osv_scanner_fixed_cross_ecosystem_outcomes(self):
+        from dependency_osv_controls import fixture, evaluate, SPECS, EvidenceError
+        for index in (0, 1):
+            data = fixture(index)
+            packages = data["results"][0]["packages"]
+            if index == 0:
+                for row, spec in zip(packages, SPECS):
+                    row["vulnerabilities"] = [{"id": sorted(spec[3])[0]}]
+            raw = json.dumps(data).encode()
+            self.assertEqual(["Pass"] * 3, [r["status"] for r in evaluate(raw, int(index == 0), index)])
+            with self.assertRaises(EvidenceError):
+                evaluate(raw, int(index != 0), index)
+            packages.pop()
+            with self.assertRaises(EvidenceError):
+                evaluate(json.dumps(data).encode(), int(index == 0), index)
+        with self.assertRaises(EvidenceError):
+            fixture(2)
+
+    def test_osv_scanner_binary_rejects_unverified_file(self):
+        from dependency_osv_controls import verify_binary, EvidenceError
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scanner"
+            path.write_bytes(b"not a scanner")
+            with self.assertRaises(EvidenceError):
+                verify_binary(path)
+
+
 if __name__ == "__main__":
     unittest.main()

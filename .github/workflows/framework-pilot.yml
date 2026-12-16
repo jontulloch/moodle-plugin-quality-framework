@@ -71,3 +71,19 @@ jobs:
           path: dependency-controls/python.json
           retention-days: 7
           if-no-files-found: error
+      - name: Obtain pinned public OSV-Scanner release
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 --max-filesize 58187936 --output "$RUNNER_TEMP/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          printf '%s  %s\n' 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' "$RUNNER_TEMP/osv-scanner" | sha256sum --check --status
+          chmod 700 "$RUNNER_TEMP/osv-scanner"
+      - name: Verify fixed public OSV-Scanner controls
+        run: python3 security/dependency_osv_controls.py "$RUNNER_TEMP/osv-scanner" dependency-controls/osv.json
+      - name: Upload OSV-Scanner control evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-controls
+          path: dependency-controls/osv.json
+          retention-days: 7
+          if-no-files-found: error
