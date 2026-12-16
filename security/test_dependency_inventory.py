@@ -734,12 +734,16 @@ class InventoryTest(unittest.TestCase):
 
     def test_osv_preflight_records_over_budget_without_download(self):
         from datetime import datetime, timezone
-        from dependency_osv_archive import parse_preflight, EvidenceError
+        from dependency_osv_archive import parse_preflight, EvidenceError, DOWNLOAD_BUDGETS
         now = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
-        raw = b"HTTP/2 200\r\ncontent-length: 300000001\r\nlast-modified: Wed, 16 Dec 2026 11:00:00 GMT\r\n\r\n"
-        result = parse_preflight(raw, now, "npm")
-        self.assertEqual(100000001, result["publishedBytes"])
-        self.assertFalse(result["withinDownloadBudget"])
+        for ecosystem, budget in DOWNLOAD_BUDGETS.items():
+            for size, allowed in ((budget, True), (budget + 1, False)):
+                raw = (f"HTTP/2 200\r\ncontent-length: {size}\r\n"
+                       "last-modified: Wed, 16 Dec 2026 11:00:00 GMT\r\n\r\n").encode("ascii")
+                result = parse_preflight(raw, now, ecosystem)
+                self.assertEqual(size, result["publishedBytes"])
+                self.assertEqual(budget, result["downloadBudgetBytes"])
+                self.assertIs(allowed, result["withinDownloadBudget"])
         for bad in (raw.replace(b"200", b"302", 1), raw.replace(b"content-length:", b"x-length:"),
                     raw + b"content-length: 5\r\n"):
             with self.assertRaises(EvidenceError):
@@ -754,9 +758,9 @@ class InventoryTest(unittest.TestCase):
 
 
     def test_osv_preflight_summary_preserves_over_budget_and_partial_results(self):
-        from dependency_osv_archive import summarize_preflight, ECOSYSTEMS
+        from dependency_osv_archive import summarize_preflight, ECOSYSTEMS, DOWNLOAD_BUDGETS
         rows = [{"ecosystem": e, "status": "Measured", "publishedBytes": size,
-                 "withinDownloadBudget": size <= 300000000}
+                 "withinDownloadBudget": size <= DOWNLOAD_BUDGETS[e]}
                 for e, size in zip(ECOSYSTEMS, (320000000, 20000000, 30000000))]
         summary = summarize_preflight(rows)
         self.assertTrue(summary["complete"])
