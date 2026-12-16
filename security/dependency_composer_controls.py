@@ -9,11 +9,12 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from dependency_packages import parse_json
+from dependency_control_capture import capture, CaptureLimitError, MAX_STDOUT
 
 PACKAGE = "guzzlehttp/guzzle"
 VERSIONS = ("7.4.4", "7.4.5")
 TARGET = "CVE-2022-31090"
-MAX_OUTPUT = 1_000_000
+MAX_OUTPUT = MAX_STDOUT
 
 
 class EvidenceError(ValueError):
@@ -77,21 +78,17 @@ def run_control(composer, version):
                "COMPOSER_PROCESS_TIMEOUT": "45"}
         command = [composer, "--no-plugins", "--no-scripts", "--no-interaction",
                    "audit", "--locked", "--format=json"]
-        with (root / "response").open("wb") as output:
-            run = subprocess.run(command, cwd=work, env=env, stdout=output,
-                                 stderr=subprocess.DEVNULL, timeout=60, check=False)
-        with (root / "response").open("rb") as output:
-            raw = output.read(MAX_OUTPUT + 1)
+        raw, _, code, metrics = capture(command, cwd=work, env=env, timeout=60)
         if not raw.strip():
             raise EvidenceError("Composer returned no JSON output")
-        return evaluate(raw, run.returncode, version)
+        return {**evaluate(raw, code, version), **metrics}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    result = {"schemaVersion": 1, "status": "Review required", "target": TARGET,
+    result = {"schemaVersion": 2, "status": "Review required", "target": TARGET,
               "scope": "Fixed public Composer controls only; no project assessment",
               "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
               "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""), "controls": []}
@@ -110,7 +107,7 @@ def main():
             result["controls"].append(run_control(composer, version))
         result.pop("activeControl", None)
         result["status"] = "Pass" if all(c["status"] == "Pass" for c in result["controls"]) else "Fail"
-    except EvidenceError as error:
+    except (EvidenceError, CaptureLimitError) as error:
         result["reason"] = str(error)
     except subprocess.TimeoutExpired:
         result["reason"] = "Composer command timed out"

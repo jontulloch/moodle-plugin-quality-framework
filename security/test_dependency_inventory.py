@@ -417,9 +417,9 @@ class InventoryTest(unittest.TestCase):
                     "isDirect": True, "nodes": ["node_modules/lodash"],
                     "via": [{"name": "lodash", "url": "https://github.com/advisories/" + ADVISORY}]}},
                     "metadata": {"vulnerabilities": {"total": 1}, "dependencies": {"prod": 2}}}
-            kwargs["stdout"].write(json.dumps(data).encode())
-            return subprocess.CompletedProcess(args, 1)
-        with patch("dependency_npm_controls.subprocess.run", side_effect=fake_run):
+            raw = json.dumps(data).encode()
+            return raw, b"", 1, {"elapsedMs": 1, "stdoutBytes": len(raw), "stderrBytes": 0}
+        with patch("dependency_npm_controls.capture", side_effect=fake_run):
             self.assertEqual("Pass", run_control("/usr/bin/npm", "4.17.20")["status"])
 
 
@@ -452,11 +452,11 @@ class InventoryTest(unittest.TestCase):
             self.assertIn("--locked", args)
             self.assertNotIn("COMPOSER_AUTH", kwargs["env"])
             self.assertNotIn("GITHUB_TOKEN", kwargs["env"])
-            kwargs["stdout"].write(json.dumps({"advisories": {PACKAGE: [
+            raw = json.dumps({"advisories": {PACKAGE: [
                 {"packageName": PACKAGE, "advisoryId": "PKSA-fixture", "cve": TARGET}]},
-                "abandoned": []}).encode())
-            return subprocess.CompletedProcess(args, 1)
-        with patch("dependency_composer_controls.subprocess.run", side_effect=fake_run):
+                "abandoned": []}).encode()
+            return raw, b"", 1, {"elapsedMs": 1, "stdoutBytes": len(raw), "stderrBytes": 0}
+        with patch("dependency_composer_controls.capture", side_effect=fake_run):
             self.assertEqual("Pass", run_control("/usr/bin/composer", "7.4.4")["status"])
 
 
@@ -466,10 +466,11 @@ class InventoryTest(unittest.TestCase):
         identity = {"testedRevision": "a" * 40, "runId": "123", "runAttempt": "1"}
         for ecosystem, (versions, target, tool) in SPECS.items():
             scope = "Fixed public " + ("Composer" if ecosystem == "composer" else "npm") + " controls only; no project assessment"
-            data = {"schemaVersion": 1, **identity, "status": "Pass", "target": target,
+            data = {"schemaVersion": 2, **identity, "status": "Pass", "target": target,
                     "scope": scope, tool: "2.3.4", "completedAt": "2026-12-16T10:00:00+00:00",
                     "controls": [{"version": v, "targetDetected": i == 0,
-                                  "otherFindingsPossible": True, "status": "Pass"}
+                                  "otherFindingsPossible": True, "status": "Pass",
+                                  "elapsedMs": 10, "stdoutBytes": 100, "stderrBytes": 0}
                                  for i, v in enumerate(versions)]}
             self.assertIsNone(validate_record(data, ecosystem, identity))
             for key, value in (("testedRevision", "b" * 40), ("runId", "456"), ("runAttempt", "2"),
@@ -485,6 +486,10 @@ class InventoryTest(unittest.TestCase):
             broken = copy.deepcopy(data)
             broken["controls"][1]["targetDetected"] = True
             self.assertIsNotNone(validate_record(broken, ecosystem, identity))
+            for key, value in (("elapsedMs", -1), ("stdoutBytes", 1000001), ("stderrBytes", True)):
+                broken = copy.deepcopy(data)
+                broken["controls"][0][key] = value
+                self.assertIsNotNone(validate_record(broken, ecosystem, identity))
 
     def test_native_control_evidence_missing_malformed_and_oversized(self):
         from dependency_control_validate import validate, MAX_BYTES
@@ -496,6 +501,34 @@ class InventoryTest(unittest.TestCase):
                 rows = validate(root, {})
                 self.assertEqual(["Fail", "Fail"], [r["status"] for r in rows])
                 self.assertEqual([0, 0], [r["verifiedControls"] for r in rows])
+
+
+    def test_native_capture_metrics_and_limits(self):
+        import os
+        import sys
+        from dependency_control_capture import capture, CaptureLimitError, MAX_STDOUT, MAX_STDERR
+        with tempfile.TemporaryDirectory() as tmp:
+            def run(script):
+                return capture([sys.executable, "-c", script], cwd=tmp, env=dict(os.environ), timeout=5)
+            stdout, stderr, code, metrics = run("import sys; sys.stdout.write('ok'); sys.stderr.write('note')")
+            self.assertEqual((b"ok", b"note", 0), (stdout, stderr, code))
+            self.assertEqual(2, metrics["stdoutBytes"])
+            self.assertEqual(4, metrics["stderrBytes"])
+            self.assertGreaterEqual(metrics["elapsedMs"], 0)
+            for stream, limit in (("stdout", MAX_STDOUT), ("stderr", MAX_STDERR)):
+                with self.assertRaises(CaptureLimitError) as caught:
+                    run(f"import sys; sys.{stream}.write('x' * {limit + 1})")
+                self.assertEqual("Scanner output exceeded capture limit", str(caught.exception))
+
+    def test_native_capture_timeout(self):
+        import os
+        import sys
+        import subprocess
+        from dependency_control_capture import capture
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                capture([sys.executable, "-c", "import time; time.sleep(5)"],
+                        cwd=tmp, env=dict(os.environ), timeout=0.2)
 
 
 if __name__ == "__main__":

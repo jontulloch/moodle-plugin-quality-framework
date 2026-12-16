@@ -8,11 +8,12 @@ import tempfile
 from pathlib import Path
 from datetime import datetime, timezone
 from dependency_packages import parse_json
+from dependency_control_capture import capture, CaptureLimitError, MAX_STDOUT
 
 VERSIONS = ("4.17.20", "4.17.21")
 ADVISORY = "GHSA-35jh-r3h4-6jhm"
 REGISTRY = "https://registry.npmjs.org/"
-MAX_OUTPUT = 1_000_000
+MAX_OUTPUT = MAX_STDOUT
 
 
 class ControlEvidenceError(ValueError):
@@ -86,19 +87,12 @@ def run_control(npm, version):
         args = [npm, "audit", "--json", "--audit-level=low", "--ignore-scripts",
                 "--registry=" + REGISTRY, "--fetch-retries=0", "--fetch-timeout=20000",
                 "--no-update-notifier"]
-        # Capture only bounded evidence; raw registry response remains temporary.
-        with (root / "response").open("wb") as output, (root / "diagnostic").open("wb") as diagnostic:
-            run = subprocess.run(args, cwd=work, env=env, stdout=output, stderr=diagnostic,
-                                 timeout=45, check=False)
-        with (root / "response").open("rb") as output:
-            raw = output.read(MAX_OUTPUT + 1)
+        raw, stderr, code, metrics = capture(args, cwd=work, env=env, timeout=45)
         if not raw.strip():
-            with (root / "diagnostic").open("rb") as diagnostic:
-                stderr = diagnostic.read(65536).lower()
-            if b"double-loading config" in stderr:
+            if b"double-loading config" in stderr.lower():
                 raise ControlEvidenceError("npm configuration loaded twice")
             raise ControlEvidenceError("npm returned no JSON output")
-        return evaluate(raw, run.returncode, version)
+        return {**evaluate(raw, code, version), **metrics}
 
 
 def main():
@@ -106,7 +100,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    result = {"schemaVersion": 1, "status": "Review required", "target": ADVISORY,
+    result = {"schemaVersion": 2, "status": "Review required", "target": ADVISORY,
               "scope": "Fixed public npm controls only; no project assessment",
               "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
               "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""), "controls": []}
@@ -123,7 +117,7 @@ def main():
             result["controls"].append(run_control(npm, control))
         result.pop("activeControl", None)
         result["status"] = "Pass" if all(c["status"] == "Pass" for c in result["controls"]) else "Fail"
-    except ControlEvidenceError as error:
+    except (ControlEvidenceError, CaptureLimitError) as error:
         result["reason"] = str(error)
     except subprocess.TimeoutExpired:
         result["reason"] = "Public control command timed out"
