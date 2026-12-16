@@ -14,7 +14,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 ECOSYSTEMS = ("npm", "Packagist", "PyPI")
-BASE = "https://storage.googleapis.com/osv-vulnerabilities/"
+BASE = "https://osv-vulnerabilities.storage.googleapis.com/"
 MAX_DOWNLOAD = 100_000_000
 MAX_EXPANDED = 500_000_000
 MAX_MEMBER = 4_000_000
@@ -73,6 +73,19 @@ def inspect_archive(path):
             "expandedBytes": total, "advisoryCount": len(entries)}
 
 
+def download_diagnostic(code):
+    return {
+        6: "Advisory host DNS resolution failed",
+        7: "Advisory host connection failed",
+        22: "Advisory host returned HTTP error",
+        23: "Archive write failed",
+        28: "Advisory download timed out",
+        35: "Advisory TLS connection failed",
+        60: "Advisory TLS certificate verification failed",
+        63: "Advisory archive exceeds download limit",
+    }.get(code, "Public advisory archive download unsuccessful")
+
+
 def acquire(ecosystem, root):
     if ecosystem not in ECOSYSTEMS:
         raise EvidenceError("Unsupported advisory ecosystem")
@@ -88,7 +101,7 @@ def acquire(ecosystem, root):
     run = subprocess.run(args, cwd=root, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=80, check=False)
     if run.returncode != 0:
-        raise EvidenceError("Public advisory archive download unsuccessful")
+        raise EvidenceError(download_diagnostic(run.returncode))
     with headers.open("rb") as handle:
         raw = handle.read(65537)
     if len(raw) > 65536:

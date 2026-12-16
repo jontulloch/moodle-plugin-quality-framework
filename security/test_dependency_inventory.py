@@ -725,5 +725,12 @@ class InventoryTest(unittest.TestCase):
                 freshness(value, now)
 
 
+    def test_osv_archive_download_diagnostic(self):
+        from dependency_osv_archive import download_diagnostic
+        self.assertEqual("Advisory archive exceeds download limit", download_diagnostic(63))
+        self.assertEqual("Advisory host returned HTTP error", download_diagnostic(22))
+        self.assertEqual("Public advisory archive download unsuccessful", download_diagnostic(999))
+
+
 if __name__ == "__main__":
     unittest.main()
