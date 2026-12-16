@@ -15,34 +15,45 @@ REGISTRY = "https://registry.npmjs.org/"
 MAX_OUTPUT = 1_000_000
 
 
+class ControlEvidenceError(ValueError):
+    """Fixed diagnostic messages only; never expose raw service output."""
+
+
 def evaluate(raw, code, version):
     """Check the target advisory, not absence of all advisories."""
     if version not in VERSIONS or code not in (0, 1) or len(raw) > MAX_OUTPUT:
-        raise ValueError("Unsupported audit result")
-    data = parse_json(raw.decode("utf-8"))
+        raise ControlEvidenceError("Unsupported audit result")
+    try:
+        data = parse_json(raw.decode("utf-8"))
+    except (ValueError, TypeError, RecursionError):
+        raise ControlEvidenceError("Malformed audit JSON") from None
     if data.get("error") or data.get("auditReportVersion") != 2:
-        raise ValueError("Audit response unavailable or unsupported")
+        raise ControlEvidenceError("Audit response unavailable or unsupported")
     vulns = data.get("vulnerabilities")
     meta = data.get("metadata")
     if not isinstance(vulns, dict) or not isinstance(meta, dict):
-        raise ValueError("Missing audit coverage")
+        raise ControlEvidenceError("Missing audit coverage")
     totals = meta.get("vulnerabilities")
     deps = meta.get("dependencies")
     if (not isinstance(totals, dict) or type(totals.get("total")) is not int
-            or totals["total"] != len(vulns) or not isinstance(deps, dict)
-            or type(deps.get("prod")) is not int or deps["prod"] < 1
-            or code != int(bool(vulns)) or set(vulns) - {"lodash"}):
-        raise ValueError("Inconsistent audit coverage or exit")
+            or totals["total"] != len(vulns)):
+        raise ControlEvidenceError("Inconsistent vulnerability totals")
+    if not isinstance(deps, dict) or type(deps.get("prod")) is not int or deps["prod"] < 1:
+        raise ControlEvidenceError("Missing production dependency coverage")
+    if code != int(bool(vulns)):
+        raise ControlEvidenceError("Inconsistent audit exit status")
+    if set(vulns) - {"lodash"}:
+        raise ControlEvidenceError("Unexpected package in audit response")
     found = False
     if "lodash" in vulns:
         item = vulns["lodash"]
         if (not isinstance(item, dict) or item.get("name") != "lodash"
                 or item.get("isDirect") is not True or item.get("nodes") != ["node_modules/lodash"]
                 or not isinstance(item.get("via"), list) or not item["via"]):
-            raise ValueError("Unexpected package evidence")
+            raise ControlEvidenceError("Unexpected package evidence")
         for advisory in item["via"]:
             if not isinstance(advisory, dict) or advisory.get("name") != "lodash":
-                raise ValueError("Unexpected advisory shape")
+                raise ControlEvidenceError("Unexpected advisory shape")
             if advisory.get("url") == "https://github.com/advisories/" + ADVISORY:
                 found = True
     return {"version": version, "targetDetected": found, "otherFindingsPossible": True,
@@ -67,7 +78,7 @@ def run_control(npm, version):
                 "dependencies": manifest["dependencies"]}, "node_modules/lodash": {"version": version}}}
         for filename, content in (("package.json", manifest), ("package-lock.json", lock)):
             (work / filename).write_text(json.dumps(content), encoding="utf-8")
-        env = {"PATH": os.defpath + ":" + str(Path(npm).parent), "HOME": str(home),
+        env = {"PATH": str(Path(npm).parent) + ":" + os.defpath, "HOME": str(home),
                "CI": "true", "NPM_CONFIG_USERCONFIG": str(config),
                "NPM_CONFIG_GLOBALCONFIG": str(config), "NPM_CONFIG_CACHE": str(root / "cache")}
         args = [npm, "audit", "--json", "--audit-level=low", "--ignore-scripts",
@@ -99,14 +110,22 @@ def main():
             raise ValueError("Unexpected tool version")
         result["npmVersion"] = version
         for control in VERSIONS:
+            result["activeControl"] = control
             result["controls"].append(run_control(npm, control))
+        result.pop("activeControl", None)
         result["status"] = "Pass" if all(c["status"] == "Pass" for c in result["controls"]) else "Fail"
+    except ControlEvidenceError as error:
+        result["reason"] = str(error)
+    except subprocess.TimeoutExpired:
+        result["reason"] = "Public control command timed out"
     except (OSError, ValueError, TypeError, RecursionError, subprocess.SubprocessError):
         result["reason"] = "Public control audit unavailable or evidence inconsistent"
     result["completedAt"] = datetime.now(timezone.utc).isoformat()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("Public npm advisory controls:", result["status"])
+    if "reason" in result:
+        print("Control diagnostic:", result.get("activeControl", "tool setup"), "-", result["reason"])
     return 0 if result["status"] == "Pass" else 1
 
 

@@ -391,5 +391,15 @@ class InventoryTest(unittest.TestCase):
             evaluate(b'{"error":"unavailable"}', 1, "4.17.20")
 
 
+    def test_public_npm_diagnostics_do_not_expose_response(self):
+        from dependency_npm_controls import evaluate, ControlEvidenceError
+        for raw, expected in ((b'{"error":{"message":"private value"}}', "Audit response unavailable or unsupported"),
+                              (b'not JSON private value', "Malformed audit JSON")):
+            with self.assertRaises(ControlEvidenceError) as caught:
+                evaluate(raw, 1, "4.17.20")
+            self.assertEqual(expected, str(caught.exception))
+            self.assertNotIn("private value", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
