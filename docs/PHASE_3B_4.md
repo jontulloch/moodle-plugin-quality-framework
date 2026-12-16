@@ -99,3 +99,6 @@ Replace the existing npm-only positive probe with fixed public lodash 4.17.20 an
 
 
 3B.4c.2b.2a run 49761945066 (#94) failed in public npm control with generic Review required; report job also failed. Nine other jobs passed. Exact cause not established from logs. Improve fixed diagnostic categories for malformed response, missing coverage, unexpected package/exit and timeout; record active fixed public control. Prefer npm's own binary directory before system PATH in isolated environment to reduce Node/npm mismatch risk (hypothesis, not confirmed cause). Preserve strict target checks and failure policy; no raw response or arbitrary exception text emitted. Add diagnostic redaction regression. CI pending.
+
+
+Run #95 (49763619074) failed with Malformed audit JSON for 4.17.20. Inspection identified a configuration flaw: both npm user and global config pointed at the same file, which npm may reject as double-loading configuration before emitting JSON. Use distinct empty files; capture temporary stderr only to classify empty output using fixed messages, without retaining raw text. Add mocked subprocess regression for distinct config paths. Exact runner cause not independently confirmed. Detection criteria and gates unchanged. CI pending.

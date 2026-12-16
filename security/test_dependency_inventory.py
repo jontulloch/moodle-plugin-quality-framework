@@ -401,5 +401,27 @@ class InventoryTest(unittest.TestCase):
             self.assertNotIn("private value", str(caught.exception))
 
 
+    def test_public_npm_config_paths_are_distinct(self):
+        from unittest.mock import patch
+        from dependency_npm_controls import run_control, ADVISORY
+        import subprocess
+        def fake_run(args, **kwargs):
+            env = kwargs["env"]
+            user = Path(env["NPM_CONFIG_USERCONFIG"])
+            global_config = Path(env["NPM_CONFIG_GLOBALCONFIG"])
+            self.assertNotEqual(user, global_config)
+            self.assertTrue(user.is_file() and global_config.is_file())
+            self.assertEqual("", user.read_text())
+            self.assertEqual("", global_config.read_text())
+            data = {"auditReportVersion": 2, "vulnerabilities": {"lodash": {"name": "lodash",
+                    "isDirect": True, "nodes": ["node_modules/lodash"],
+                    "via": [{"name": "lodash", "url": "https://github.com/advisories/" + ADVISORY}]}},
+                    "metadata": {"vulnerabilities": {"total": 1}, "dependencies": {"prod": 2}}}
+            kwargs["stdout"].write(json.dumps(data).encode())
+            return subprocess.CompletedProcess(args, 1)
+        with patch("dependency_npm_controls.subprocess.run", side_effect=fake_run):
+            self.assertEqual("Pass", run_control("/usr/bin/npm", "4.17.20")["status"])
+
+
 if __name__ == "__main__":
     unittest.main()

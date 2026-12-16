@@ -69,8 +69,10 @@ def run_control(npm, version):
         home.mkdir(mode=0o700)
         work = root / "input"
         work.mkdir(mode=0o700)
-        config = root / "empty.npmrc"
-        config.touch()
+        user_config = root / "user.npmrc"
+        global_config = root / "global.npmrc"
+        user_config.touch()
+        global_config.touch()
         manifest = {"name": "public-advisory-control", "version": "1.0.0",
                     "private": True, "dependencies": {"lodash": version}}
         lock = {"name": manifest["name"], "version": "1.0.0", "lockfileVersion": 3,
@@ -79,17 +81,24 @@ def run_control(npm, version):
         for filename, content in (("package.json", manifest), ("package-lock.json", lock)):
             (work / filename).write_text(json.dumps(content), encoding="utf-8")
         env = {"PATH": str(Path(npm).parent) + ":" + os.defpath, "HOME": str(home),
-               "CI": "true", "NPM_CONFIG_USERCONFIG": str(config),
-               "NPM_CONFIG_GLOBALCONFIG": str(config), "NPM_CONFIG_CACHE": str(root / "cache")}
+               "CI": "true", "NPM_CONFIG_USERCONFIG": str(user_config),
+               "NPM_CONFIG_GLOBALCONFIG": str(global_config), "NPM_CONFIG_CACHE": str(root / "cache")}
         args = [npm, "audit", "--json", "--audit-level=low", "--ignore-scripts",
                 "--registry=" + REGISTRY, "--fetch-retries=0", "--fetch-timeout=20000",
                 "--no-update-notifier"]
         # Capture only bounded evidence; raw registry response remains temporary.
-        with (root / "response").open("wb") as output:
-            run = subprocess.run(args, cwd=work, env=env, stdout=output, stderr=subprocess.DEVNULL,
+        with (root / "response").open("wb") as output, (root / "diagnostic").open("wb") as diagnostic:
+            run = subprocess.run(args, cwd=work, env=env, stdout=output, stderr=diagnostic,
                                  timeout=45, check=False)
         with (root / "response").open("rb") as output:
-            return evaluate(output.read(MAX_OUTPUT + 1), run.returncode, version)
+            raw = output.read(MAX_OUTPUT + 1)
+        if not raw.strip():
+            with (root / "diagnostic").open("rb") as diagnostic:
+                stderr = diagnostic.read(65536).lower()
+            if b"double-loading config" in stderr:
+                raise ControlEvidenceError("npm configuration loaded twice")
+            raise ControlEvidenceError("npm returned no JSON output")
+        return evaluate(raw, run.returncode, version)
 
 
 def main():
