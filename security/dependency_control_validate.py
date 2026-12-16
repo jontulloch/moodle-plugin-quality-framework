@@ -19,7 +19,11 @@ SPECS = {
 
 
 def validate_record(data, ecosystem, identity):
-    versions, target, tool = SPECS[ecosystem]
+    if ecosystem == "python":
+        from dependency_python_controls import VERSIONS, TARGET as PYTHON_TARGET
+        versions, target, tool = VERSIONS, PYTHON_TARGET, "pythonVersion"
+    else:
+        versions, target, tool = SPECS[ecosystem]
     if not isinstance(data, dict):
         return "Missing or malformed evidence"
     for key, pattern in (("testedRevision", r"[a-f0-9]{40}"), ("runId", r"[1-9][0-9]*"),
@@ -28,6 +32,8 @@ def validate_record(data, ecosystem, identity):
         if not isinstance(value, str) or not re.fullmatch(pattern, value) or data.get(key) != value:
             return "Revision, run or attempt mismatch"
     scope = "Fixed public " + ("Composer" if ecosystem == "composer" else "npm") + " controls only; no project assessment"
+    if ecosystem == "python":
+        scope = "Fixed public Python OSV API controls only; no project assessment"
     expected_keys = {"schemaVersion", "status", "target", "scope", "testedRevision",
                      "runId", "runAttempt", "controls", tool, "completedAt"}
     if (type(data.get("schemaVersion")) is not int or data["schemaVersion"] != 2
@@ -53,7 +59,7 @@ def validate_record(data, ecosystem, identity):
                     "otherFindingsPossible": True, "status": "Pass"}
         if not isinstance(row, dict) or set(row) != set(expected) | {"elapsedMs", "stdoutBytes", "stderrBytes"}:
             return "Missing or unexpected control metrics"
-        for key, low, high in (("elapsedMs", 0, 65000 if ecosystem == "composer" else 50000),
+        for key, low, high in (("elapsedMs", 0, {"composer": 65000, "python": 35000, "npm": 50000}[ecosystem]),
                                ("stdoutBytes", 1, MAX_STDOUT), ("stderrBytes", 0, MAX_STDERR)):
             if type(row[key]) is not int or not low <= row[key] <= high:
                 return "Invalid control resource measurement"

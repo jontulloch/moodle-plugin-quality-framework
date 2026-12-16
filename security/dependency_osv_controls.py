@@ -41,7 +41,10 @@ def fixture(index):
         for ecosystem, name, versions, _ in SPECS]}]}
 
 
-def evaluate(raw, code, index):
+FILE_SOURCES = {"npm": "package-lock.json", "Packagist": "composer.lock", "PyPI": "requirements.txt"}
+
+
+def evaluate(raw, code, index, source_root=None):
     if index not in (0, 1) or code not in (0, 1) or len(raw) > MAX_STDOUT:
         raise EvidenceError("Unsupported scanner result")
     try:
@@ -53,6 +56,7 @@ def evaluate(raw, code, index):
         raise EvidenceError("Missing scanner results")
     expected = {(e, n, vs[index]): targets for e, n, vs, targets in SPECS}
     observed = {}
+    sources = {}
     any_findings = False
     for result in results:
         if not isinstance(result, dict) or not isinstance(result.get("packages"), list):
@@ -64,6 +68,12 @@ def evaluate(raw, code, index):
             key = tuple(p.get(k) for k in ("ecosystem", "name", "version"))
             if not all(isinstance(k, str) for k in key) or key not in expected or key in observed:
                 raise EvidenceError("Unexpected or duplicate package evidence")
+            if source_root is not None:
+                source = result.get("source")
+                name = FILE_SOURCES[key[0]]
+                if not isinstance(source, dict) or source.get("path") not in (name, str(source_root / name)):
+                    raise EvidenceError("Unexpected dependency file attribution")
+                sources[key] = name
             vulns = row.get("vulnerabilities", [])
             if not isinstance(vulns, list):
                 raise EvidenceError("Malformed advisory collection")
@@ -82,7 +92,8 @@ def evaluate(raw, code, index):
         raise EvidenceError("Incomplete coverage or inconsistent scanner exit")
     return [{"ecosystem": e, "package": n, "version": v,
              "targetDetected": observed[(e, n, v)], "otherFindingsPossible": True,
-             "status": "Pass" if observed[(e, n, v)] == (index == 0) else "Fail"}
+             "status": "Pass" if observed[(e, n, v)] == (index == 0) else "Fail",
+             **({"sourceFile": sources[(e, n, v)]} if source_root is not None else {})}
             for e, n, v in expected]
 
 
@@ -135,7 +146,7 @@ def run_dependency_files(binary, index):
         for name in ("package-lock.json", "composer.lock", "requirements.txt"):
             args.extend(("--lockfile", str(root / name)))
         raw, _, code, metrics = capture(args, cwd=root, env=env, timeout=60)
-        return {"controls": evaluate(raw, code, index), **metrics}
+        return {"controls": evaluate(raw, code, index, root), **metrics}
 
 
 def main():
@@ -144,7 +155,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--dependency-files", action="store_true")
     args = parser.parse_args()
-    evidence = {"schemaVersion": 1, "status": "Review required",
+    evidence = {"schemaVersion": 2 if args.dependency_files else 1, "status": "Review required",
                 "scope": ("Fixed public OSV-Scanner dependency file fixtures only; no project assessment"
                           if args.dependency_files else
                           "Fixed public OSV-Scanner custom package records only; no project assessment"),

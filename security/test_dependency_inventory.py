@@ -623,11 +623,76 @@ class InventoryTest(unittest.TestCase):
             data = fixture(0)
             for row, spec in zip(data["results"][0]["packages"], SPECS):
                 row["vulnerabilities"] = [{"id": sorted(spec[3])[0]}]
+            from dependency_osv_controls import FILE_SOURCES
+            data["results"] = [{"source": {"path": str(root / FILE_SOURCES[row["package"]["ecosystem"]])},
+                                "packages": [row]} for row in data["results"][0]["packages"]]
             raw = json.dumps(data).encode()
             return raw, b"", 1, {"elapsedMs": 1, "stdoutBytes": len(raw), "stderrBytes": 0}
         with patch("dependency_osv_controls.capture", side_effect=fake_capture):
             result = run_dependency_files(Path("/unused/scanner"), 0)
             self.assertEqual(["Pass"] * 3, [r["status"] for r in result["controls"]])
+
+
+    def test_comparative_evidence_requires_all_eighteen_controls(self):
+        import copy
+        from dependency_comparative_validate import compare, validate_osv
+        from dependency_osv_controls import SPECS, RELEASE, DIGEST, SIZE, FILE_SOURCES
+        from dependency_control_validate import SPECS as NATIVE
+        from dependency_python_controls import TARGET
+        identity = {"testedRevision": "a" * 40, "runId": "123", "runAttempt": "1"}
+        stamp = "2026-12-16T13:00:00+00:00"
+        metrics = {"elapsedMs": 10, "stdoutBytes": 100, "stderrBytes": 0}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for i, name in enumerate(("npm", "composer", "python")):
+                _, _, versions, _ = SPECS[i]
+                target, tool = NATIVE[name][1:] if name != "python" else (TARGET, "pythonVersion")
+                scope = ("Fixed public Python OSV API controls only; no project assessment" if name == "python"
+                         else "Fixed public " + ("Composer" if name == "composer" else "npm") +
+                         " controls only; no project assessment")
+                data = {"schemaVersion": 2, **identity, "status": "Pass", "target": target,
+                        "scope": scope, tool: "2.3.4", "completedAt": stamp,
+                        "controls": [{"version": v, "targetDetected": j == 0,
+                                      "otherFindingsPossible": True, "status": "Pass", **metrics}
+                                     for j, v in enumerate(versions)]}
+                (root / (name + ".json")).write_text(json.dumps(data))
+            for files, name in ((False, "osv"), (True, "osv-files")):
+                data = {"schemaVersion": 2 if files else 1, **identity, "status": "Pass",
+                        "scope": ("Fixed public OSV-Scanner dependency file fixtures only; no project assessment"
+                                  if files else "Fixed public OSV-Scanner custom package records only; no project assessment"),
+                        "mode": "online", "scannerVersion": RELEASE, "scannerSha256": DIGEST,
+                        "scannerBytes": SIZE, "digestVerified": True, "completedAt": stamp,
+                        "sets": [{"controls": [{"ecosystem": e, "package": n, "version": vs[j],
+                                   "targetDetected": j == 0, "otherFindingsPossible": True, "status": "Pass",
+                                   **({"sourceFile": FILE_SOURCES[e]} if files else {})}
+                                   for e, n, vs, _ in SPECS], **metrics} for j in (0, 1)]}
+                self.assertIsNone(validate_osv(data, identity, files))
+                for key, value in (("scannerSha256", "incorrect"), ("digestVerified", 1),
+                                   ("runAttempt", "2"), ("sets", [])):
+                    broken = copy.deepcopy(data)
+                    broken[key] = value
+                    self.assertIsNotNone(validate_osv(broken, identity, files))
+                (root / (name + ".json")).write_text(json.dumps(data))
+            results, agreement = compare(root, identity)
+            self.assertTrue(agreement)
+            self.assertEqual(18, sum(r["verifiedControls"] for r in results))
+            data["sets"][0]["controls"][0]["sourceFile"] = "composer.lock"
+            (root / "osv-files.json").write_text(json.dumps(data))
+            self.assertFalse(compare(root, identity)[1])
+            (root / "python.json").unlink()
+            self.assertFalse(compare(root, identity)[1])
+
+    def test_osv_source_attribution_rejects_mismatch(self):
+        from dependency_osv_controls import fixture, evaluate, EvidenceError, FILE_SOURCES
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = fixture(1)
+            data["results"] = [{"source": {"path": str(root / FILE_SOURCES[row["package"]["ecosystem"]])},
+                                "packages": [row]} for row in data["results"][0]["packages"]]
+            self.assertEqual(3, len(evaluate(json.dumps(data).encode(), 0, 1, root)))
+            data["results"][0]["source"]["path"] = str(root / "composer.lock")
+            with self.assertRaises(EvidenceError):
+                evaluate(json.dumps(data).encode(), 0, 1, root)
 
 
 if __name__ == "__main__":
