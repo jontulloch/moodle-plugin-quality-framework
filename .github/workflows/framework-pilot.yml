@@ -108,3 +108,14 @@ jobs:
           path: dependency-controls/comparative-validation.json
           retention-days: 7
           if-no-files-found: error
+      - name: Acquire and inspect fixed public OSV archives
+        timeout-minutes: 5
+        run: python3 security/dependency_osv_archive.py dependency-controls/archive-acquisition.json
+      - name: Upload public archive acquisition evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-archive-acquisition
+          path: dependency-controls/archive-acquisition.json
+          retention-days: 7
+          if-no-files-found: error

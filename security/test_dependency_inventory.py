@@ -695,5 +695,35 @@ class InventoryTest(unittest.TestCase):
                 evaluate(json.dumps(data).encode(), 0, 1, root)
 
 
+    def test_osv_archive_member_validation(self):
+        import zipfile
+        from dependency_osv_archive import inspect_archive, EvidenceError
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("OSV-TEST.json", '{"id":"OSV-TEST"}')
+            result = inspect_archive(path)
+            self.assertEqual(1, result["advisoryCount"])
+            self.assertEqual(64, len(result["sha256"]))
+            for name, content in (("../OSV-TEST.json", '{"id":"OSV-TEST"}'),
+                                  ("OSV-TEST.json", '{"id":"OTHER"}'),
+                                  ("nested/OSV-TEST.json", '{"id":"OSV-TEST"}')):
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr(name, content)
+                with self.assertRaises(EvidenceError):
+                    inspect_archive(path)
+
+    def test_osv_archive_freshness(self):
+        from datetime import datetime, timezone
+        from dependency_osv_archive import freshness, EvidenceError
+        now = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
+        self.assertEqual("2026-12-16T11:00:00+00:00",
+                         freshness("Wed, 16 Dec 2026 11:00:00 GMT", now))
+        for value in ("invalid", "Tue, 01 Dec 2026 00:00:00 GMT",
+                      "Thu, 17 Dec 2026 00:00:00 GMT"):
+            with self.assertRaises(EvidenceError):
+                freshness(value, now)
+
+
 if __name__ == "__main__":
     unittest.main()
