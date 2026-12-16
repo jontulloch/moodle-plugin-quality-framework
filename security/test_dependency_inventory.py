@@ -374,5 +374,22 @@ class InventoryTest(unittest.TestCase):
             prepare("composer", manifest, '{"packages":[{"name":"example/library","version":"1.2.3","type":"composer-plugin"}],"packages-dev":[]}')
 
 
+    def test_public_npm_advisory_control_outcomes(self):
+        from dependency_npm_controls import evaluate, ADVISORY
+        advisory = {"name": "lodash", "url": "https://github.com/advisories/" + ADVISORY}
+        data = {"auditReportVersion": 2, "vulnerabilities": {"lodash": {"name": "lodash",
+                "isDirect": True, "nodes": ["node_modules/lodash"], "via": [advisory]}},
+                "metadata": {"vulnerabilities": {"total": 1}, "dependencies": {"prod": 2}}}
+        self.assertEqual("Pass", evaluate(json.dumps(data).encode(), 1, "4.17.20")["status"])
+        self.assertEqual("Fail", evaluate(json.dumps(data).encode(), 1, "4.17.21")["status"])
+        advisory["url"] = "https://github.com/advisories/GHSA-other"
+        self.assertEqual("Pass", evaluate(json.dumps(data).encode(), 1, "4.17.21")["status"])
+        self.assertEqual("Fail", evaluate(json.dumps(data).encode(), 1, "4.17.20")["status"])
+        with self.assertRaises(ValueError):
+            evaluate(json.dumps(data).encode(), 0, "4.17.20")
+        with self.assertRaises(ValueError):
+            evaluate(b'{"error":"unavailable"}', 1, "4.17.20")
+
+
 if __name__ == "__main__":
     unittest.main()
