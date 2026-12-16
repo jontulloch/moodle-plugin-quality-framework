@@ -102,3 +102,9 @@ Replace the existing npm-only positive probe with fixed public lodash 4.17.20 an
 
 
 Run #95 (49763619074) failed with Malformed audit JSON for 4.17.20. Inspection identified a configuration flaw: both npm user and global config pointed at the same file, which npm may reject as double-loading configuration before emitting JSON. Use distinct empty files; capture temporary stderr only to classify empty output using fixed messages, without retaining raw text. Add mocked subprocess regression for distinct config paths. Exact runner cause not independently confirmed. Detection criteria and gates unchanged. CI pending.
+
+
+3B.4c.2b.2a verified run 49765134147 (#96): 11/11 jobs, 26 inventory tests, 37 report tests, both public npm controls Pass, artifact 16983530223.
+
+### 3B.4c.2b.2b fixed public Composer controls
+Use fixed public guzzlehttp/guzzle 7.4.4 and 7.4.5 for CVE-2022-31090 (https://nvd.nist.gov/vuln/detail/CVE-2022-31090). Target-specific comparison, not clean package claim. Generate minimal metadata-only synthetic lock; no package installation or dependency resolution. Composer audit --locked --format=json with plugins/scripts disabled, temporary HOME/COMPOSER_HOME/cache, restricted environment, default public Packagist advisory service, bounded timeout and response read, no raw response artifacts. Record tool version, CI identity and target outcomes. Reject unexpected policy output, malformed response and inconsistent exit. Reuse existing dependency-probe job and ten-minute budget; pinned setup-php action already used elsewhere. Two additional unit methods; existing npm controls unchanged. No actual project assessment or general lockfile validation. Exact Composer version not pinned, network isolation not established, output generation not hard bounded, and no independent proof of advisory service completeness; CI pending.

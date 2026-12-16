@@ -423,5 +423,42 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual("Pass", run_control("/usr/bin/npm", "4.17.20")["status"])
 
 
+    def test_public_composer_advisory_outcomes(self):
+        from dependency_composer_controls import evaluate, PACKAGE, TARGET, EvidenceError
+        row = {"packageName": PACKAGE, "advisoryId": "PKSA-fixture", "cve": TARGET}
+        data = {"advisories": {PACKAGE: [row]}, "abandoned": []}
+        self.assertEqual("Pass", evaluate(json.dumps(data).encode(), 1, "7.4.4")["status"])
+        self.assertEqual("Fail", evaluate(json.dumps(data).encode(), 1, "7.4.5")["status"])
+        row["cve"] = "CVE-other"
+        self.assertEqual("Pass", evaluate(json.dumps(data).encode(), 1, "7.4.5")["status"])
+        self.assertEqual("Fail", evaluate(json.dumps(data).encode(), 1, "7.4.4")["status"])
+        self.assertEqual("Pass", evaluate(b'{"advisories":[],"abandoned":[]}', 0, "7.4.5")["status"])
+        for raw, code in ((b'{}', 0), (b'not JSON', 1), (json.dumps(data).encode(), 0),
+                          (b'{"advisories":[],"abandoned":{"example/private":null}}', 1)):
+            with self.assertRaises(EvidenceError):
+                evaluate(raw, code, "7.4.5")
+
+    def test_public_composer_fixture_and_isolation(self):
+        from unittest.mock import patch
+        import subprocess
+        from dependency_composer_controls import run_control, PACKAGE, TARGET
+        def fake_run(args, **kwargs):
+            work = kwargs["cwd"]
+            self.assertEqual({"composer.json", "composer.lock", "response"} - {"response"},
+                             {p.name for p in work.iterdir()})
+            self.assertEqual({PACKAGE: "7.4.4"}, json.loads((work / "composer.json").read_text())["require"])
+            self.assertIn("--no-plugins", args)
+            self.assertIn("--no-scripts", args)
+            self.assertIn("--locked", args)
+            self.assertNotIn("COMPOSER_AUTH", kwargs["env"])
+            self.assertNotIn("GITHUB_TOKEN", kwargs["env"])
+            kwargs["stdout"].write(json.dumps({"advisories": {PACKAGE: [
+                {"packageName": PACKAGE, "advisoryId": "PKSA-fixture", "cve": TARGET}]},
+                "abandoned": []}).encode())
+            return subprocess.CompletedProcess(args, 1)
+        with patch("dependency_composer_controls.subprocess.run", side_effect=fake_run):
+            self.assertEqual("Pass", run_control("/usr/bin/composer", "7.4.4")["status"])
+
+
 if __name__ == "__main__":
     unittest.main()
