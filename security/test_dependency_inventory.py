@@ -736,14 +736,14 @@ class InventoryTest(unittest.TestCase):
         from datetime import datetime, timezone
         from dependency_osv_archive import parse_preflight, EvidenceError
         now = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
-        raw = b"HTTP/2 200\r\ncontent-length: 100000001\r\nlast-modified: Wed, 16 Dec 2026 11:00:00 GMT\r\n\r\n"
-        result = parse_preflight(raw, now)
+        raw = b"HTTP/2 200\r\ncontent-length: 300000001\r\nlast-modified: Wed, 16 Dec 2026 11:00:00 GMT\r\n\r\n"
+        result = parse_preflight(raw, now, "npm")
         self.assertEqual(100000001, result["publishedBytes"])
         self.assertFalse(result["withinDownloadBudget"])
         for bad in (raw.replace(b"200", b"302", 1), raw.replace(b"content-length:", b"x-length:"),
                     raw + b"content-length: 5\r\n"):
             with self.assertRaises(EvidenceError):
-                parse_preflight(bad, now)
+                parse_preflight(bad, now, "npm")
 
     def test_osv_synthetic_archive_fixture_scope(self):
         from dependency_osv_archive import fixture_check, ECOSYSTEMS
@@ -756,11 +756,11 @@ class InventoryTest(unittest.TestCase):
     def test_osv_preflight_summary_preserves_over_budget_and_partial_results(self):
         from dependency_osv_archive import summarize_preflight, ECOSYSTEMS
         rows = [{"ecosystem": e, "status": "Measured", "publishedBytes": size,
-                 "withinDownloadBudget": size <= 100000000}
-                for e, size in zip(ECOSYSTEMS, (120000000, 20000000, 30000000))]
+                 "withinDownloadBudget": size <= 300000000}
+                for e, size in zip(ECOSYSTEMS, (320000000, 20000000, 30000000))]
         summary = summarize_preflight(rows)
         self.assertTrue(summary["complete"])
-        self.assertEqual(170000000, summary["totalPublishedBytes"])
+        self.assertEqual(370000000, summary["totalPublishedBytes"])
         self.assertFalse(summary["allWithinDownloadBudget"])
         self.assertFalse(summary["archiveBodyDownloaded"])
         self.assertIsNone(summarize_preflight(rows[:2])["totalPublishedBytes"])
@@ -778,6 +778,21 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(3, mock.call_count)
             self.assertEqual(list(ECOSYSTEMS), [r["ecosystem"] for r in rows])
             self.assertEqual(["Unavailable", "Measured", "Measured"], [r["status"] for r in rows])
+
+
+    def test_osv_measured_baseline_fits_central_budget(self):
+        from dependency_osv_archive import summarize_preflight, DOWNLOAD_BUDGETS, ECOSYSTEMS, MAX_TOTAL_DOWNLOAD
+        rows = [{"ecosystem": e, "status": "Measured", "publishedBytes": size}
+                for e, size in zip(ECOSYSTEMS, (224502164, 11570163, 38716833))]
+        summary = summarize_preflight(rows)
+        self.assertTrue(summary["allWithinDownloadBudget"])
+        self.assertEqual(274789160, summary["totalPublishedBytes"])
+        self.assertEqual(MAX_TOTAL_DOWNLOAD, sum(DOWNLOAD_BUDGETS.values()))
+        for row in rows:
+            original = row["publishedBytes"]
+            row["publishedBytes"] = DOWNLOAD_BUDGETS[row["ecosystem"]] + 1
+            self.assertFalse(summarize_preflight(rows)["allWithinDownloadBudget"])
+            row["publishedBytes"] = original
 
 
 if __name__ == "__main__":

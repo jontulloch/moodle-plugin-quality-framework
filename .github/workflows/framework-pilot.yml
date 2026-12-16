@@ -118,15 +118,3 @@ jobs:
           path: dependency-controls/archive-fixtures.json
           retention-days: 7
           if-no-files-found: error
-      # Temporary measurement increment: remove after recording the first live size baseline.
-      - name: Measure public OSV archive sizes without downloading bodies
-        if: github.repository == 'jontulloch/moodle-plugin-quality-framework'
-        run: python3 security/dependency_osv_archive.py dependency-controls/archive-preflight.json --mode preflight
-      - name: Upload advisory archive size evidence
-        if: always() && github.repository == 'jontulloch/moodle-plugin-quality-framework'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: dependency-osv-archive-preflight
-          path: dependency-controls/archive-preflight.json
-          retention-days: 7
-          if-no-files-found: error

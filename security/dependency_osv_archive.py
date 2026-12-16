@@ -16,7 +16,10 @@ from dependency_control_capture import CaptureLimitError
 
 ECOSYSTEMS = ("npm", "Packagist", "PyPI")
 BASE = "https://osv-vulnerabilities.storage.googleapis.com/"
-MAX_DOWNLOAD = 100_000_000
+# Compressed-byte limits based on run 107, rounded up with modest growth headroom.
+DOWNLOAD_BUDGETS = {"npm": 300_000_000, "Packagist": 20_000_000, "PyPI": 50_000_000}
+MAX_TOTAL_DOWNLOAD = 370_000_000
+MAX_DOWNLOAD = 100_000_000  # Default for synthetic/standalone archive inspection.
 MAX_EXPANDED = 500_000_000
 MAX_MEMBER = 4_000_000
 MAX_ENTRIES = 100_000
@@ -37,9 +40,9 @@ def freshness(value, now):
         raise EvidenceError("Missing, stale or future archive modification time") from None
 
 
-def inspect_archive(path):
+def inspect_archive(path, max_download=MAX_DOWNLOAD):
     """Validate flat advisory JSON members without extracting to disk."""
-    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= MAX_DOWNLOAD:
+    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= max_download:
         raise EvidenceError("Unsafe or oversized archive")
     with path.open("rb") as handle:
         digest = hashlib.file_digest(handle, "sha256").hexdigest()
@@ -97,7 +100,7 @@ def acquire(ecosystem, root):
     env = {"PATH": os.defpath, "HOME": str(root)}
     # No redirect, inherited proxy configuration or credentials; curl also bounds transfer.
     args = ["curl", "--disable", "--fail", "--silent", "--proto", "=https",
-            "--connect-timeout", "15", "--max-time", "75", "--max-filesize", str(MAX_DOWNLOAD),
+            "--connect-timeout", "15", "--max-time", "75", "--max-filesize", str(DOWNLOAD_BUDGETS[ecosystem]),
             "--dump-header", str(headers), "--output", str(path), url]
     run = subprocess.run(args, cwd=root, env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=80, check=False)
@@ -107,19 +110,21 @@ def acquire(ecosystem, root):
         raw = handle.read(65537)
     if len(raw) > 65536:
         raise EvidenceError("Oversized response headers")
-    matches = re.findall(rb"(?im)^last-modified:[ \t]*([^\r\n]+)", raw)
-    if len(matches) != 1:
-        raise EvidenceError("Missing or ambiguous archive modification time")
     now = datetime.now(timezone.utc)
-    modified = freshness(matches[0].decode("ascii"), now)
-    result = inspect_archive(path)
+    metadata = parse_preflight(raw, now, ecosystem)
+    if not metadata["withinDownloadBudget"] or metadata["publishedBytes"] != path.stat().st_size:
+        raise EvidenceError("Archive download size differs from approved metadata")
+    modified = metadata["sourceLastModified"]
+    result = inspect_archive(path, DOWNLOAD_BUDGETS[ecosystem])
     headers.unlink()
     return {"ecosystem": ecosystem, "source": url, "retrievedAt": now.isoformat(),
             "sourceLastModified": modified, "elapsedMs": round((time.monotonic() - start) * 1000),
             **result}
 
 
-def parse_preflight(raw, now):
+def parse_preflight(raw, now, ecosystem):
+    if ecosystem not in DOWNLOAD_BUDGETS:
+        raise EvidenceError("Unsupported advisory ecosystem")
     if len(raw) > 65536:
         raise EvidenceError("Oversized response headers")
     if not re.match(rb"HTTP/\S+ 200(?:[ \r\n]|$)", raw):
@@ -132,7 +137,8 @@ def parse_preflight(raw, now):
     if size <= 0:
         raise EvidenceError("Invalid archive size")
     return {"publishedBytes": size, "sourceLastModified": freshness(stamps[0].decode("ascii"), now),
-            "withinDownloadBudget": size <= MAX_DOWNLOAD}
+            "downloadBudgetBytes": DOWNLOAD_BUDGETS[ecosystem],
+            "withinDownloadBudget": size <= DOWNLOAD_BUDGETS[ecosystem]}
 
 
 def preflight(ecosystem, root):
@@ -148,7 +154,7 @@ def preflight(ecosystem, root):
         raise EvidenceError(download_diagnostic(code))
     now = datetime.now(timezone.utc)
     return {"ecosystem": ecosystem, "source": url, "checkedAt": now.isoformat(),
-            **parse_preflight(raw, now), "elapsedMs": metrics["elapsedMs"]}
+            **parse_preflight(raw, now, ecosystem), "elapsedMs": metrics["elapsedMs"]}
 
 
 def measure_preflight(root):
@@ -169,10 +175,13 @@ def summarize_preflight(rows):
     measured = [r for r in rows if r["status"] == "Measured"]
     complete = (len(rows) == len(ECOSYSTEMS) and len(measured) == len(ECOSYSTEMS)
                 and {r["ecosystem"] for r in measured} == set(ECOSYSTEMS))
+    total = sum(r["publishedBytes"] for r in measured) if complete else None
     return {"complete": complete, "measuredEcosystems": len(measured),
-            "totalPublishedBytes": sum(r["publishedBytes"] for r in measured) if complete else None,
-            "allWithinDownloadBudget": complete and all(r["withinDownloadBudget"] for r in measured),
-            "perArchiveBudgetBytes": MAX_DOWNLOAD,
+            "totalPublishedBytes": total,
+            "allWithinDownloadBudget": complete and total <= MAX_TOTAL_DOWNLOAD
+            and all(0 < r["publishedBytes"] <= DOWNLOAD_BUDGETS[r["ecosystem"]] for r in measured),
+            "perEcosystemBudgetBytes": DOWNLOAD_BUDGETS,
+            "totalDownloadBudgetBytes": MAX_TOTAL_DOWNLOAD,
             "archiveBodyDownloaded": False}
 
 
@@ -202,7 +211,8 @@ def main():
                 "mode": args.mode, "liveDatabaseVerified": False,
                 "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
                 "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""), "archives": [],
-                "maxAgeDays": MAX_AGE.days}
+                "maxAgeDays": MAX_AGE.days, "downloadBudgetBytes": DOWNLOAD_BUDGETS,
+                "totalDownloadBudgetBytes": MAX_TOTAL_DOWNLOAD, "expandedBudgetPerArchiveBytes": MAX_EXPANDED}
     try:
         with tempfile.TemporaryDirectory(prefix="osv-archive-acquisition-") as directory:
             root = Path(directory)
@@ -219,6 +229,8 @@ def main():
                     for ecosystem in ECOSYSTEMS:
                         evidence["activeEcosystem"] = ecosystem
                         evidence["archives"].append(acquire(ecosystem, root))
+                    if sum(r["archiveBytes"] for r in evidence["archives"]) > MAX_TOTAL_DOWNLOAD:
+                        raise EvidenceError("Combined archive budget exceeded")
                     args.archive_dir.mkdir(mode=0o700, parents=False, exist_ok=False)
                     for ecosystem in ECOSYSTEMS:
                         (root / (ecosystem + ".zip")).replace(args.archive_dir / (ecosystem + ".zip"))
