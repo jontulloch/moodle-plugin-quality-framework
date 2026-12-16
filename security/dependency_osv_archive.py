@@ -118,22 +118,82 @@ def acquire(ecosystem, root):
             **result}
 
 
+def parse_preflight(raw, now):
+    if len(raw) > 65536:
+        raise EvidenceError("Oversized response headers")
+    if not re.match(rb"HTTP/\S+ 200(?:[ \r\n]|$)", raw):
+        raise EvidenceError("Unexpected preflight HTTP status")
+    lengths = re.findall(rb"(?im)^content-length:[ \t]*([0-9]+)[ \t]*\r?$", raw)
+    stamps = re.findall(rb"(?im)^last-modified:[ \t]*([^\r\n]+)", raw)
+    if len(lengths) != 1 or len(stamps) != 1 or len(lengths[0]) > 15:
+        raise EvidenceError("Missing or ambiguous archive metadata")
+    size = int(lengths[0])
+    if size <= 0:
+        raise EvidenceError("Invalid archive size")
+    return {"publishedBytes": size, "sourceLastModified": freshness(stamps[0].decode("ascii"), now),
+            "withinDownloadBudget": size <= MAX_DOWNLOAD}
+
+
+def preflight(ecosystem, root):
+    from dependency_control_capture import capture
+    if ecosystem not in ECOSYSTEMS:
+        raise EvidenceError("Unsupported advisory ecosystem")
+    url = BASE + ecosystem + "/all.zip"
+    raw, _, code, metrics = capture(
+        ["curl", "--disable", "--head", "--fail", "--silent", "--proto", "=https",
+         "--connect-timeout", "10", "--max-time", "20", url],
+        cwd=root, env={"PATH": os.defpath, "HOME": str(root)}, timeout=25)
+    if code:
+        raise EvidenceError(download_diagnostic(code))
+    now = datetime.now(timezone.utc)
+    return {"ecosystem": ecosystem, "source": url, "checkedAt": now.isoformat(),
+            **parse_preflight(raw, now), "elapsedMs": metrics["elapsedMs"]}
+
+
+def fixture_check(root):
+    """Synthetic archive integrity checks; no live advisory coverage."""
+    rows = []
+    for ecosystem in ECOSYSTEMS:
+        path = root / (ecosystem + ".zip")
+        with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            info = zipfile.ZipInfo("OSV-TEST.json", date_time=(2020, 1, 1, 0, 0, 0))
+            archive.writestr(info, json.dumps({"id": "OSV-TEST", "summary": "Synthetic fixture"}),
+                             compress_type=zipfile.ZIP_DEFLATED)
+        rows.append({"ecosystem": ecosystem, **inspect_archive(path)})
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--mode", choices=("fixture", "preflight", "acquire"), default="fixture")
+    parser.add_argument("--archive-dir", type=Path)
     args = parser.parse_args()
+    if args.mode == "acquire" and args.archive_dir is None:
+        parser.error("acquire mode requires a new archive directory")
     evidence = {"schemaVersion": 1, "status": "Review required",
-                "scope": "Public ecosystem archive acquisition only; no project assessment",
+                "scope": "Public advisory archive infrastructure only; no project assessment",
+                "mode": args.mode, "liveDatabaseVerified": False,
                 "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
                 "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""), "archives": [],
                 "maxAgeDays": MAX_AGE.days}
     try:
         with tempfile.TemporaryDirectory(prefix="osv-archive-acquisition-") as directory:
             root = Path(directory)
-            for ecosystem in ECOSYSTEMS:
-                evidence["activeEcosystem"] = ecosystem
-                evidence["archives"].append(acquire(ecosystem, root))
-                (root / (ecosystem + ".zip")).unlink()
+            if args.mode == "fixture":
+                evidence["archives"] = fixture_check(root)
+            else:
+                evidence["preflight"] = [preflight(e, root) for e in ECOSYSTEMS]
+                if args.mode == "acquire":
+                    if not all(r["withinDownloadBudget"] for r in evidence["preflight"]):
+                        raise EvidenceError("Published archive exceeds approved download budget")
+                    for ecosystem in ECOSYSTEMS:
+                        evidence["activeEcosystem"] = ecosystem
+                        evidence["archives"].append(acquire(ecosystem, root))
+                    args.archive_dir.mkdir(mode=0o700, parents=False, exist_ok=False)
+                    for ecosystem in ECOSYSTEMS:
+                        (root / (ecosystem + ".zip")).replace(args.archive_dir / (ecosystem + ".zip"))
+                    evidence["liveDatabaseVerified"] = True
         evidence.pop("activeEcosystem", None)
         evidence["status"] = "Pass"
     except EvidenceError as error:
@@ -144,7 +204,7 @@ def main():
     evidence["completedAt"] = datetime.now(timezone.utc).isoformat()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
-    print("Public OSV archive acquisition:", evidence["status"])
+    print("Public OSV archive " + args.mode + ":", evidence["status"])
     if "reason" in evidence:
         print("Archive diagnostic:", evidence.get("activeEcosystem", "setup"), "-", evidence["reason"])
     return 0 if evidence["status"] == "Pass" else 1

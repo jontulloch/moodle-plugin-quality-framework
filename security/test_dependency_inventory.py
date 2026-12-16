@@ -732,5 +732,26 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual("Public advisory archive download unsuccessful", download_diagnostic(999))
 
 
+    def test_osv_preflight_records_over_budget_without_download(self):
+        from datetime import datetime, timezone
+        from dependency_osv_archive import parse_preflight, EvidenceError
+        now = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
+        raw = b"HTTP/2 200\r\ncontent-length: 100000001\r\nlast-modified: Wed, 16 Dec 2026 11:00:00 GMT\r\n\r\n"
+        result = parse_preflight(raw, now)
+        self.assertEqual(100000001, result["publishedBytes"])
+        self.assertFalse(result["withinDownloadBudget"])
+        for bad in (raw.replace(b"200", b"302", 1), raw.replace(b"content-length:", b"x-length:"),
+                    raw + b"content-length: 5\r\n"):
+            with self.assertRaises(EvidenceError):
+                parse_preflight(bad, now)
+
+    def test_osv_synthetic_archive_fixture_scope(self):
+        from dependency_osv_archive import fixture_check, ECOSYSTEMS
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = fixture_check(Path(tmp))
+            self.assertEqual(list(ECOSYSTEMS), [r["ecosystem"] for r in rows])
+            self.assertEqual([1, 1, 1], [r["advisoryCount"] for r in rows])
+
+
 if __name__ == "__main__":
     unittest.main()
