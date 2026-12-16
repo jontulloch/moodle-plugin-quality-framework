@@ -460,5 +460,43 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual("Pass", run_control("/usr/bin/composer", "7.4.4")["status"])
 
 
+    def test_native_control_evidence_identity_and_completeness(self):
+        import copy
+        from dependency_control_validate import validate_record, SPECS
+        identity = {"testedRevision": "a" * 40, "runId": "123", "runAttempt": "1"}
+        for ecosystem, (versions, target, tool) in SPECS.items():
+            scope = "Fixed public " + ("Composer" if ecosystem == "composer" else "npm") + " controls only; no project assessment"
+            data = {"schemaVersion": 1, **identity, "status": "Pass", "target": target,
+                    "scope": scope, tool: "2.3.4", "completedAt": "2026-12-16T10:00:00+00:00",
+                    "controls": [{"version": v, "targetDetected": i == 0,
+                                  "otherFindingsPossible": True, "status": "Pass"}
+                                 for i, v in enumerate(versions)]}
+            self.assertIsNone(validate_record(data, ecosystem, identity))
+            for key, value in (("testedRevision", "b" * 40), ("runId", "456"), ("runAttempt", "2"),
+                               ("schemaVersion", True), ("status", "Review required"), ("target", "other"),
+                               ("scope", "project"), (tool, "unknown"), ("completedAt", "invalid"),
+                               ("controls", []), ("controls", [data["controls"][0]] * 2)):
+                broken = copy.deepcopy(data)
+                broken[key] = value
+                self.assertIsNotNone(validate_record(broken, ecosystem, identity))
+            broken = copy.deepcopy(data)
+            broken["controls"][0]["targetDetected"] = 1
+            self.assertIsNotNone(validate_record(broken, ecosystem, identity))
+            broken = copy.deepcopy(data)
+            broken["controls"][1]["targetDetected"] = True
+            self.assertIsNotNone(validate_record(broken, ecosystem, identity))
+
+    def test_native_control_evidence_missing_malformed_and_oversized(self):
+        from dependency_control_validate import validate, MAX_BYTES
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for contents in (None, "{", '{"status":"Pass","status":"Pass"}', " " * (MAX_BYTES + 1)):
+                if contents is not None:
+                    (root / "npm.json").write_text(contents)
+                rows = validate(root, {})
+                self.assertEqual(["Fail", "Fail"], [r["status"] for r in rows])
+                self.assertEqual([0, 0], [r["verifiedControls"] for r in rows])
+
+
 if __name__ == "__main__":
     unittest.main()

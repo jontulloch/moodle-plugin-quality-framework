@@ -50,3 +50,14 @@ jobs:
           path: dependency-controls/composer.json
           retention-days: 7
           if-no-files-found: error
+      - name: Validate native advisory control evidence
+        if: always()
+        run: python3 security/dependency_control_validate.py dependency-controls dependency-controls/validation.json
+      - name: Upload native advisory validation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-native-validation
+          path: dependency-controls/validation.json
+          retention-days: 7
+          if-no-files-found: error
