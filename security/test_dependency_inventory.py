@@ -753,5 +753,32 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual([1, 1, 1], [r["advisoryCount"] for r in rows])
 
 
+    def test_osv_preflight_summary_preserves_over_budget_and_partial_results(self):
+        from dependency_osv_archive import summarize_preflight, ECOSYSTEMS
+        rows = [{"ecosystem": e, "status": "Measured", "publishedBytes": size,
+                 "withinDownloadBudget": size <= 100000000}
+                for e, size in zip(ECOSYSTEMS, (120000000, 20000000, 30000000))]
+        summary = summarize_preflight(rows)
+        self.assertTrue(summary["complete"])
+        self.assertEqual(170000000, summary["totalPublishedBytes"])
+        self.assertFalse(summary["allWithinDownloadBudget"])
+        self.assertFalse(summary["archiveBodyDownloaded"])
+        self.assertIsNone(summarize_preflight(rows[:2])["totalPublishedBytes"])
+        self.assertFalse(summarize_preflight(rows[:2])["complete"])
+
+    def test_osv_preflight_continues_after_individual_failure(self):
+        from unittest.mock import patch
+        from dependency_osv_archive import measure_preflight, EvidenceError, ECOSYSTEMS
+        def fake(ecosystem, root):
+            if ecosystem == "npm":
+                raise EvidenceError("Advisory host returned HTTP error")
+            return {"ecosystem": ecosystem, "publishedBytes": 1, "withinDownloadBudget": True}
+        with tempfile.TemporaryDirectory() as tmp, patch("dependency_osv_archive.preflight", side_effect=fake) as mock:
+            rows = measure_preflight(Path(tmp))
+            self.assertEqual(3, mock.call_count)
+            self.assertEqual(list(ECOSYSTEMS), [r["ecosystem"] for r in rows])
+            self.assertEqual(["Unavailable", "Measured", "Measured"], [r["status"] for r in rows])
+
+
 if __name__ == "__main__":
     unittest.main()

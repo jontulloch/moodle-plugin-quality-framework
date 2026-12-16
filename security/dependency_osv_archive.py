@@ -12,6 +12,7 @@ import zipfile
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from dependency_control_capture import CaptureLimitError
 
 ECOSYSTEMS = ("npm", "Packagist", "PyPI")
 BASE = "https://osv-vulnerabilities.storage.googleapis.com/"
@@ -150,6 +151,31 @@ def preflight(ecosystem, root):
             **parse_preflight(raw, now), "elapsedMs": metrics["elapsedMs"]}
 
 
+def measure_preflight(root):
+    """Collect independent results; one unavailable ecosystem must not hide the others."""
+    rows = []
+    for ecosystem in ECOSYSTEMS:
+        try:
+            rows.append({"status": "Measured", **preflight(ecosystem, root)})
+        except EvidenceError as error:
+            rows.append({"ecosystem": ecosystem, "status": "Unavailable", "reason": str(error)})
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError, CaptureLimitError):
+            rows.append({"ecosystem": ecosystem, "status": "Unavailable",
+                         "reason": "Public archive metadata request unsuccessful"})
+    return rows
+
+
+def summarize_preflight(rows):
+    measured = [r for r in rows if r["status"] == "Measured"]
+    complete = (len(rows) == len(ECOSYSTEMS) and len(measured) == len(ECOSYSTEMS)
+                and {r["ecosystem"] for r in measured} == set(ECOSYSTEMS))
+    return {"complete": complete, "measuredEcosystems": len(measured),
+            "totalPublishedBytes": sum(r["publishedBytes"] for r in measured) if complete else None,
+            "allWithinDownloadBudget": complete and all(r["withinDownloadBudget"] for r in measured),
+            "perArchiveBudgetBytes": MAX_DOWNLOAD,
+            "archiveBodyDownloaded": False}
+
+
 def fixture_check(root):
     """Synthetic archive integrity checks; no live advisory coverage."""
     rows = []
@@ -183,9 +209,12 @@ def main():
             if args.mode == "fixture":
                 evidence["archives"] = fixture_check(root)
             else:
-                evidence["preflight"] = [preflight(e, root) for e in ECOSYSTEMS]
+                evidence["preflight"] = measure_preflight(root)
+                evidence["preflightSummary"] = summarize_preflight(evidence["preflight"])
+                if not evidence["preflightSummary"]["complete"]:
+                    raise EvidenceError("Incomplete public archive metadata")
                 if args.mode == "acquire":
-                    if not all(r["withinDownloadBudget"] for r in evidence["preflight"]):
+                    if not evidence["preflightSummary"]["allWithinDownloadBudget"]:
                         raise EvidenceError("Published archive exceeds approved download budget")
                     for ecosystem in ECOSYSTEMS:
                         evidence["activeEcosystem"] = ecosystem
@@ -205,6 +234,10 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print("Public OSV archive " + args.mode + ":", evidence["status"])
+    for row in evidence.get("preflight", []):
+        print("OSV archive metadata:", json.dumps(row, sort_keys=True))
+    if "preflightSummary" in evidence:
+        print("OSV archive metadata summary:", json.dumps(evidence["preflightSummary"], sort_keys=True))
     if "reason" in evidence:
         print("Archive diagnostic:", evidence.get("activeEcosystem", "setup"), "-", evidence["reason"])
     return 0 if evidence["status"] == "Pass" else 1
