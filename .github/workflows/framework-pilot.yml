@@ -87,3 +87,13 @@ jobs:
           path: dependency-controls/osv.json
           retention-days: 7
           if-no-files-found: error
+      - name: Verify fixed public OSV-Scanner dependency file controls
+        run: python3 security/dependency_osv_controls.py "$RUNNER_TEMP/osv-scanner" dependency-controls/osv-files.json --dependency-files
+      - name: Upload OSV-Scanner dependency file evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-file-controls
+          path: dependency-controls/osv-files.json
+          retention-days: 7
+          if-no-files-found: error

@@ -102,13 +102,52 @@ def run_set(binary, index):
         return {"controls": evaluate(raw, code, index), **metrics}
 
 
+def dependency_files(index):
+    """Fixed, minimal parser fixtures, not deployable resolved dependency trees."""
+    if type(index) is not int or index not in (0, 1):
+        raise EvidenceError("Unsupported public control set")
+    npm, composer, python = (spec[2][index] for spec in SPECS)
+    manifest = {"name": "public-advisory-control", "version": "1.0.0",
+                "private": True, "dependencies": {"lodash": npm}}
+    lock = {"name": manifest["name"], "version": manifest["version"], "lockfileVersion": 3,
+            "requires": True, "packages": {"": {"name": manifest["name"],
+            "version": manifest["version"], "dependencies": manifest["dependencies"]},
+            "node_modules/lodash": {"version": npm}}}
+    composer_lock = {"packages": [{"name": "guzzlehttp/guzzle", "version": composer,
+                                   "type": "library"}], "packages-dev": []}
+    return {"package.json": json.dumps(manifest), "package-lock.json": json.dumps(lock),
+            "composer.json": json.dumps({"name": "example/public-advisory-control",
+                                         "require": {"guzzlehttp/guzzle": composer}}),
+            "composer.lock": json.dumps(composer_lock),
+            "requirements.txt": "requests==" + python + "\n"}
+
+
+def run_dependency_files(binary, index):
+    with tempfile.TemporaryDirectory(prefix="osv-public-lock-controls-") as directory:
+        root = Path(directory)
+        for name, content in dependency_files(index).items():
+            (root / name).write_text(content, encoding="utf-8")
+        config = root / "osv-scanner.toml"
+        config.touch()
+        env = {"PATH": os.defpath, "HOME": directory, "XDG_CACHE_HOME": str(root / "cache")}
+        args = [str(binary), "scan", "source", "--no-resolve", "--no-call-analysis=all",
+                "--all-packages", "--format=json", "--config", str(config)]
+        for name in ("package-lock.json", "composer.lock", "requirements.txt"):
+            args.extend(("--lockfile", str(root / name)))
+        raw, _, code, metrics = capture(args, cwd=root, env=env, timeout=60)
+        return {"controls": evaluate(raw, code, index), **metrics}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--dependency-files", action="store_true")
     args = parser.parse_args()
     evidence = {"schemaVersion": 1, "status": "Review required",
-                "scope": "Fixed public OSV-Scanner custom package records only; no project assessment",
+                "scope": ("Fixed public OSV-Scanner dependency file fixtures only; no project assessment"
+                          if args.dependency_files else
+                          "Fixed public OSV-Scanner custom package records only; no project assessment"),
                 "mode": "online", "scannerVersion": RELEASE, "scannerSha256": DIGEST,
                 "scannerBytes": SIZE, "digestVerified": False,
                 "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
@@ -118,7 +157,8 @@ def main():
         evidence["digestVerified"] = True
         for index in (0, 1):
             evidence["activeSet"] = index
-            evidence["sets"].append(run_set(args.binary.resolve(), index))
+            runner = run_dependency_files if args.dependency_files else run_set
+            evidence["sets"].append(runner(args.binary.resolve(), index))
         evidence.pop("activeSet", None)
         evidence["status"] = "Pass" if all(c["status"] == "Pass" for s in evidence["sets"]
                                            for c in s["controls"]) else "Fail"
@@ -131,7 +171,8 @@ def main():
     evidence["completedAt"] = datetime.now(timezone.utc).isoformat()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
-    print("Public OSV-Scanner controls:", evidence["status"])
+    print("Public OSV-Scanner dependency file controls:" if args.dependency_files else
+          "Public OSV-Scanner controls:", evidence["status"])
     if "reason" in evidence:
         print("OSV-Scanner diagnostic:", evidence.get("activeSet", "setup"), "-", evidence["reason"])
     return 0 if evidence["status"] == "Pass" else 1

@@ -591,5 +591,44 @@ class InventoryTest(unittest.TestCase):
                 verify_binary(path)
 
 
+    def test_osv_dependency_file_fixture_versions(self):
+        from dependency_osv_controls import dependency_files, SPECS, EvidenceError
+        for index in (0, 1):
+            files = dependency_files(index)
+            self.assertEqual({"package.json", "package-lock.json", "composer.json",
+                              "composer.lock", "requirements.txt"}, set(files))
+            npm, composer, python = (spec[2][index] for spec in SPECS)
+            self.assertEqual({"lodash": npm}, json.loads(files["package.json"])["dependencies"])
+            self.assertEqual(npm, json.loads(files["package-lock.json"])["packages"]["node_modules/lodash"]["version"])
+            self.assertEqual({"guzzlehttp/guzzle": composer}, json.loads(files["composer.json"])["require"])
+            self.assertEqual(composer, json.loads(files["composer.lock"])["packages"][0]["version"])
+            self.assertEqual("requests==" + python + "\n", files["requirements.txt"])
+        with self.assertRaises(EvidenceError):
+            dependency_files(2)
+
+    def test_osv_dependency_file_execution_boundary(self):
+        from unittest.mock import patch
+        from dependency_osv_controls import run_dependency_files, fixture, SPECS
+        def fake_capture(args, **kwargs):
+            root = kwargs["cwd"]
+            expected = {"package-lock.json", "composer.lock", "requirements.txt"}
+            selected = [Path(args[i + 1]) for i, arg in enumerate(args) if arg == "--lockfile"]
+            self.assertEqual(expected, {p.name for p in selected})
+            self.assertEqual(3, len(selected))
+            self.assertTrue(all(p.parent == root and p.is_file() for p in selected))
+            self.assertIn("--no-resolve", args)
+            self.assertIn("--no-call-analysis=all", args)
+            self.assertNotIn("GITHUB_TOKEN", kwargs["env"])
+            self.assertEqual("", (root / "osv-scanner.toml").read_text())
+            data = fixture(0)
+            for row, spec in zip(data["results"][0]["packages"], SPECS):
+                row["vulnerabilities"] = [{"id": sorted(spec[3])[0]}]
+            raw = json.dumps(data).encode()
+            return raw, b"", 1, {"elapsedMs": 1, "stdoutBytes": len(raw), "stderrBytes": 0}
+        with patch("dependency_osv_controls.capture", side_effect=fake_capture):
+            result = run_dependency_files(Path("/unused/scanner"), 0)
+            self.assertEqual(["Pass"] * 3, [r["status"] for r in result["controls"]])
+
+
 if __name__ == "__main__":
     unittest.main()
