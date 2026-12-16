@@ -531,5 +531,38 @@ class InventoryTest(unittest.TestCase):
                         cwd=tmp, env=dict(os.environ), timeout=0.2)
 
 
+    def test_public_python_osv_outcomes(self):
+        from dependency_python_controls import evaluate, TARGET, EvidenceError
+        raw = json.dumps({"vulns": [{"id": TARGET, "aliases": ["CVE-2024-35195"]}]}).encode()
+        self.assertEqual("Pass", evaluate(raw, 0, "2.31.0")["status"])
+        self.assertEqual("Fail", evaluate(raw, 0, "2.32.0")["status"])
+        self.assertEqual("Pass", evaluate(b'{}', 0, "2.32.0")["status"])
+        self.assertEqual("Fail", evaluate(b'{}', 0, "2.31.0")["status"])
+        self.assertEqual("Pass", evaluate(b'{"vulns":[{"id":"OTHER"}]}', 0, "2.32.0")["status"])
+        for raw, code in ((b'{}', 1), (b'not JSON', 0), (b'{"next_page_token":"private"}', 0),
+                          (b'{"vulns":[{"id":"x"},{"id":"x"}]}', 0)):
+            with self.assertRaises(EvidenceError):
+                evaluate(raw, code, "2.32.0")
+
+    def test_public_python_osv_fixed_request(self):
+        from unittest.mock import patch, MagicMock
+        from dependency_python_controls import query, ENDPOINT, EvidenceError
+        response = MagicMock()
+        response.status = 200
+        response.headers.get_content_type.return_value = "application/json"
+        response.read.return_value = b'{}'
+        opener = MagicMock()
+        opener.open.return_value.__enter__.return_value = response
+        with patch("dependency_python_controls.urllib.request.build_opener", return_value=opener):
+            self.assertEqual(b'{}', query("2.32.0"))
+            request = opener.open.call_args.args[0]
+            self.assertEqual(ENDPOINT, request.full_url)
+            self.assertEqual({"package": {"name": "requests", "ecosystem": "PyPI"},
+                              "version": "2.32.0"}, json.loads(request.data))
+            with self.assertRaises(EvidenceError):
+                query("9.9.9")
+            self.assertEqual(1, opener.open.call_count)
+
+
 if __name__ == "__main__":
     unittest.main()
