@@ -1077,5 +1077,113 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual([], evidence["sets"])
 
 
+    def test_central_osv_snapshot_fixture_selects_only_required_ecosystems(self):
+        from datetime import datetime, timezone
+        from dependency_osv_snapshot import fixture_pilot, validate_manifest, ManifestError, REPOSITORY
+        identity = {"repository": REPOSITORY, "revision": "a" * 40, "runId": "123", "runAttempt": "1"}
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        result = fixture_pilot(identity, now)
+        manifest = result["manifest"]
+        self.assertEqual("fixture", manifest["kind"])
+        self.assertEqual(3, len(set(r["sha256"] for r in manifest["archives"])))
+        self.assertEqual(["npm", "Packagist", "PyPI"], result["allSelected"]["requiredEcosystems"])
+        self.assertEqual([["npm"], ["Packagist"], ["PyPI"]],
+                         [r["requiredEcosystems"] for r in result["singleSelections"]])
+        self.assertEqual(manifest["totalArchiveBytes"],
+                         sum(r["verifiedArchiveBytes"] for r in result["singleSelections"]))
+        for row in result["singleSelections"]:
+            self.assertEqual(1, len(row["verifiedArchives"]))
+        with self.assertRaises(ManifestError):
+            validate_manifest(manifest, identity, now)
+
+    def test_central_osv_snapshot_manifest_rejects_stale_ambiguous_or_wrong_producer(self):
+        from datetime import datetime, timezone, timedelta
+        from dependency_osv_snapshot import fixture_pilot, validate_manifest, ManifestError, REPOSITORY
+        from dependency_osv_archive import DOWNLOAD_BUDGETS
+        identity = {"repository": REPOSITORY, "revision": "a" * 40, "runId": "123", "runAttempt": "1"}
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        manifest = fixture_pilot(identity, now)["manifest"]
+        for expected in (dict(identity, runId="124"), dict(identity, runAttempt="2"),
+                         dict(identity, revision="b" * 40), dict(identity, repository="other/repo")):
+            with self.assertRaises(ManifestError):
+                validate_manifest(manifest, expected, now, kind="fixture")
+        with self.assertRaises(ManifestError):
+            validate_manifest(manifest, identity, now + timedelta(days=7, seconds=1), kind="fixture")
+        variants = []
+        for key, value in (("artifactName", "other"), ("archiveFile", "../npm.zip"), ("source", "wrong"),
+                           ("sha256", "bad"), ("archiveBytes", DOWNLOAD_BUDGETS["npm"] + 1),
+                           ("sourceLastModified", (now - timedelta(days=8)).isoformat()),
+                           ("retrievedAt", (now + timedelta(minutes=6)).isoformat()),
+                           ("advisoryCount", True)):
+            bad = json.loads(json.dumps(manifest))
+            bad["archives"][0][key] = value
+            variants.append(bad)
+        bad = json.loads(json.dumps(manifest))
+        bad["archives"][1] = bad["archives"][0]
+        variants.append(bad)
+        variants.append(dict(manifest, totalArchiveBytes=0))
+        variants.append(dict(manifest, archives=manifest["archives"][:2]))
+        for bad in variants:
+            with self.subTest(bad=bad), self.assertRaises(ManifestError):
+                validate_manifest(bad, identity, now, kind="fixture")
+
+    def test_central_osv_snapshot_publication_and_selective_reverification(self):
+        import shutil
+        from datetime import datetime, timezone
+        from dependency_osv_snapshot import (fixture_archives, manifest_from_acquisition, verify_publication,
+                                             verify_selected, ManifestError, REPOSITORY)
+        from dependency_osv_archive import BASE
+        identity = {"repository": REPOSITORY, "revision": "a" * 40, "runId": "123", "runAttempt": "1"}
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        stamp = now.isoformat()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Mock acquisition evidence over tiny local fixtures; no real public database.
+            rows = [{**r, "source": BASE + r["ecosystem"] + "/all.zip",
+                     "retrievedAt": stamp, "sourceLastModified": stamp} for r in fixture_archives(root)]
+            acquisition = {"schemaVersion": 1, "mode": "acquire", "status": "Pass",
+                           "liveDatabaseVerified": True, "testedRevision": identity["revision"],
+                           "runId": identity["runId"], "runAttempt": identity["runAttempt"],
+                           "archives": rows, "completedAt": stamp}
+            for bad in (dict(acquisition, mode="fixture"), dict(acquisition, status="Review required"),
+                        dict(acquisition, runId="999"), dict(acquisition, liveDatabaseVerified=False)):
+                with self.assertRaises(ManifestError):
+                    manifest_from_acquisition(bad, identity, now)
+            manifest = manifest_from_acquisition(acquisition, identity, now)
+            verify_publication(root, manifest, identity, now)
+            selected = root / "selected"
+            selected.mkdir()
+            shutil.copyfile(root / "Packagist.zip", selected / "Packagist.zip")
+            verified = verify_selected(selected, manifest, identity, ["Packagist"], now)
+            self.assertEqual(["Packagist"], verified["requiredEcosystems"])
+            for selection in ([], ["npm"], ["Packagist", "Packagist"], ["unknown"]):
+                with self.assertRaises(ManifestError):
+                    verify_selected(selected, manifest, identity, selection, now)
+            # A valid ZIP for a different ecosystem is not the expected archive.
+            shutil.copyfile(root / "npm.zip", selected / "Packagist.zip")
+            with self.assertRaises(ManifestError):
+                verify_selected(selected, manifest, identity, ["Packagist"], now)
+            raw = (root / "PyPI.zip").read_bytes()
+            (root / "PyPI.zip").write_bytes(bytes([raw[0] ^ 1]) + raw[1:])
+            with self.assertRaises(ManifestError):
+                verify_publication(root, manifest, identity, now)
+
+    def test_central_osv_snapshot_record_rejects_unsafe_or_ambiguous_json(self):
+        from dependency_osv_snapshot import read_record, ManifestError, MAX_MANIFEST_BYTES
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "manifest.json"
+            for raw in (b'{"kind":"live","kind":"fixture"}', b"[]", b" " * (MAX_MANIFEST_BYTES + 1)):
+                path.write_bytes(raw)
+                with self.assertRaises(ManifestError):
+                    read_record(path)
+            path.write_text('{"kind":"fixture"}')
+            self.assertEqual({"kind": "fixture"}, read_record(path))
+            symlink = root / "link"
+            symlink.symlink_to(path)
+            with self.assertRaises(ManifestError):
+                read_record(symlink)
+
+
 if __name__ == "__main__":
     unittest.main()
