@@ -1440,5 +1440,132 @@ class InventoryTest(unittest.TestCase):
             self.assertFalse(evidence["artifactBodiesDownloaded"])
 
 
+    def test_central_osv_manifest_transport_fixture_controls(self):
+        from datetime import datetime, timezone
+        from dependency_osv_manifest_transport import fixture_pilot
+        result, controls, size = fixture_pilot(datetime(2026, 12, 17, 12, tzinfo=timezone.utc))
+        self.assertTrue(result["manifestVerified"])
+        self.assertFalse(result["archiveRetrievalPermitted"])
+        self.assertFalse(result["readyForScanning"])
+        self.assertEqual(["Packagist"], result["requiredEcosystems"])
+        self.assertEqual(result["manifestArtifact"]["sizeBytes"], size)
+        self.assertEqual({"unexpectedRedirectHost": 1, "redirectChain": 2,
+                          "shortBody": 2, "digestMismatch": 2},
+                         {r["case"]: r["simulatedRequests"] for r in controls})
+        self.assertTrue(all(r["status"] == "Pass" and r["assessment"] == "Review required" for r in controls))
+
+    def test_central_osv_manifest_transport_rejects_untrusted_routes_and_response_headers(self):
+        from dependency_osv_manifest_transport import signed_storage_url, response, fixture_http, TransportError
+        good = "https://fixturestorage.blob.core.windows.net/container/file.zip?sig=synthetic%2Bencoded"
+        self.assertEqual(good, signed_storage_url(good))
+        for bad in (good.replace("https:", "http:"), good.replace(".net/", ".net.example.invalid/"),
+                    good.replace(".net/", ".net:443/"), good.replace("fixturestorage", "user@fixturestorage"),
+                    good.replace("fixturestorage", "127.0.0.1"), good.split("?")[0],
+                    good + "#fragment", good + '\nheader = "injection"', good + "\\", good + " ",
+                    "https://results-receiver.actions.githubusercontent.com/file?x=1"):
+            with self.subTest(route=bad), self.assertRaises(TransportError):
+                signed_storage_url(bad)
+        for raw in (fixture_http(302, extra=[(b"Location", good.encode()), (b"Location", good.encode())]),
+                    fixture_http(302, extra=[(b"Content-Encoding", b"gzip")]),
+                    fixture_http(302, extra=[(b"Content-Range", b"bytes 0-1/2")]),
+                    fixture_http(302, extra=[(b"Transfer-Encoding", b"chunked")]),
+                    fixture_http(302, extra=[(b"Content-Length", b"0")]),
+                    b"HTTP/1.1 302 Found\r\nLocation: x\r\n folded: bad\r\n\r\n",
+                    b"HTTP/1.1 302 Found\r\nContent-Length: 2\r\n\r\nx",
+                    b"HTTP/1.1 302 Found\r\nX-Long: " + b"x" * 32769 + b"\r\n\r\n",
+                    fixture_http(302, b"x" * 8193),
+                    fixture_http(200)):
+            with self.assertRaises(TransportError):
+                response(raw, 302, 8192)
+
+    def test_central_osv_manifest_transport_keeps_credentials_out_of_argv_env_and_second_request(self):
+        from datetime import datetime, timezone
+        from unittest.mock import Mock
+        from dependency_osv_manifest_gate import fixture_plan
+        from dependency_osv_manifest_transport import download_manifest, fixture_http, TransportError
+        from dependency_osv_metadata import API
+        import subprocess
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        token = "synthetic_not_a_real_credential_123"
+        url = "https://fixturestorage.blob.core.windows.net/artifacts/manifest.zip?sig=not-real"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wrapper, plan, _ = fixture_plan(root, now, ["Packagist"])
+            raw = wrapper.read_bytes()
+            mock = Mock(side_effect=[(fixture_http(302, extra=[(b"Location", url.encode())]), b"", 0, {}),
+                                     (fixture_http(200, raw), b"", 0, {})])
+            self.assertEqual(raw, download_manifest(plan, token, root, now, capture_fn=mock).read_bytes())
+            self.assertEqual(2, mock.call_count)
+            first, second = mock.call_args_list
+            for call in (first, second):
+                self.assertEqual({"PATH", "HOME"}, set(call.kwargs["env"]))
+                self.assertEqual(15, call.kwargs["timeout"])
+                self.assertNotIn(token, repr(call.args))
+                self.assertNotIn(url, repr(call.args))
+                self.assertNotIn("--location", call.args[0])
+                self.assertEqual(["curl", "--disable", "--config", "-"], call.args[0][:4])
+                self.assertIn("--max-filesize", call.args[0])
+            self.assertIn((API + "/actions/artifacts/").encode(), first.kwargs["stdin_bytes"])
+            self.assertIn(("Authorization: Bearer " + token).encode(), first.kwargs["stdin_bytes"])
+            self.assertEqual(('url = "' + url + '"\n').encode(), second.kwargs["stdin_bytes"])
+            self.assertIn(str(len(raw)), second.args[0])
+            mock.reset_mock(side_effect=True)
+            with self.assertRaises(TransportError):
+                download_manifest(plan, "invalid", root, now, capture_fn=mock)
+            mock.assert_not_called()
+            mock.side_effect = subprocess.TimeoutExpired(cmd=["curl"], timeout=15, output=url.encode(),
+                                                        stderr=token.encode())
+            with self.assertRaisesRegex(TransportError, "^Manifest HTTP transfer failed or exceeded bounds$"):
+                download_manifest(plan, token, root, now, capture_fn=mock)
+            self.assertEqual(1, mock.call_count)
+
+    def test_central_osv_manifest_transport_cli_is_fail_closed(self):
+        import os
+        from unittest.mock import patch
+        from dependency_osv_manifest_transport import main, TOKEN_ENV
+        from dependency_osv_metadata import PlanError
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "transport.json"
+            args = ["transport", str(output), "--mode", "retrieve", "--ecosystem", "Packagist"]
+            with patch("sys.argv", args), patch.dict(os.environ, {}, clear=True), \
+                    patch("dependency_osv_manifest_transport.public_plan") as resolver:
+                self.assertEqual(1, main())
+                resolver.assert_not_called()
+            evidence = json.loads(output.read_text())
+            self.assertEqual("Review required", evidence["status"])
+            self.assertFalse(evidence["manifestTransferAttempted"])
+            self.assertFalse(evidence["archiveRetrievalPermitted"])
+            token = "synthetic_not_a_real_credential_123"
+            with patch("sys.argv", args), patch.dict(os.environ, {TOKEN_ENV: token}, clear=True), \
+                    patch("dependency_osv_manifest_transport.public_plan",
+                          side_effect=PlanError("No eligible publication")) as resolver, \
+                    patch("dependency_osv_manifest_transport.download_manifest") as download:
+                self.assertEqual(1, main())
+                self.assertNotIn(TOKEN_ENV, os.environ)
+                resolver.assert_called_once()
+                download.assert_not_called()
+            self.assertNotIn(token, output.read_text())
+            evidence = json.loads(output.read_text())
+            self.assertFalse(evidence["manifestVerified"])
+            self.assertFalse(evidence["advisoryArchiveRetrievalAttempted"])
+            self.assertFalse(evidence["readyForScanning"])
+
+    def test_bounded_subprocess_capture_accepts_small_stdin_and_preserves_limits(self):
+        import os
+        import sys
+        from dependency_control_capture import capture, CaptureLimitError
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = [sys.executable, "-c", "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"]
+            value = b"x" * 16384
+            raw, err, code, _ = capture(args, cwd=root, env={"PATH": os.defpath}, timeout=3,
+                                        stdin_bytes=value, stdout_limit=len(value))
+            self.assertEqual((value, b"", 0), (raw, err, code))
+            with self.assertRaises(CaptureLimitError):
+                capture(args, cwd=root, env={}, timeout=3, stdin_bytes=value, stdout_limit=100)
+            with self.assertRaises(CaptureLimitError):
+                capture(args, cwd=root, env={}, timeout=3, stdin_bytes=value + b"x")
+
+
 if __name__ == "__main__":
     unittest.main()

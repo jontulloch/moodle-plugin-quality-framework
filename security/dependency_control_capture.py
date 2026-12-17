@@ -13,21 +13,30 @@ class CaptureLimitError(ValueError):
     """Fixed diagnostic; never include child output."""
 
 
-def capture(args, *, cwd, env, timeout):
+def capture(args, *, cwd, env, timeout, stdin_bytes=None, stdout_limit=MAX_STDOUT):
     """Bound retained stdout/stderr; terminate process group on timeout/overflow.
 
     Intended for the Linux CI runner, not a general sandbox or disk/network quota.
     """
     start = time.monotonic()
     buffers = {"stdout": bytearray(), "stderr": bytearray()}
-    limits = {"stdout": MAX_STDOUT, "stderr": MAX_STDERR}
-    with subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+    if (stdin_bytes is not None and (not isinstance(stdin_bytes, bytes) or
+                                     not 0 < len(stdin_bytes) <= 16_384)):
+        raise CaptureLimitError("Subprocess input outside capture limit")
+    if type(stdout_limit) is not int or not 0 < stdout_limit <= MAX_STDOUT:
+        raise CaptureLimitError("Subprocess output limit invalid")
+    limits = {"stdout": stdout_limit, "stderr": MAX_STDERR}
+    input_offset = 0
+    with subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.PIPE if stdin_bytes is not None else subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           start_new_session=True) as proc:
         try:
             with selectors.DefaultSelector() as selector:
                 for name in buffers:
                     selector.register(getattr(proc, name), selectors.EVENT_READ, name)
+                if stdin_bytes is not None:
+                    os.set_blocking(proc.stdin.fileno(), False)
+                    selector.register(proc.stdin, selectors.EVENT_WRITE, "stdin")
                 while selector.get_map():
                     remaining = timeout - (time.monotonic() - start)
                     if remaining <= 0:
@@ -37,6 +46,17 @@ def capture(args, *, cwd, env, timeout):
                         raise subprocess.TimeoutExpired(args, timeout)
                     for key, _ in events:
                         name = key.data
+                        if name == "stdin":
+                            try:
+                                input_offset += os.write(key.fd, stdin_bytes[input_offset:input_offset + 4096])
+                            except BlockingIOError:
+                                continue
+                            except BrokenPipeError:
+                                raise CaptureLimitError("Subprocess did not receive complete input") from None
+                            if input_offset == len(stdin_bytes):
+                                selector.unregister(key.fileobj)
+                                proc.stdin.close()
+                            continue
                         chunk = os.read(key.fd, min(16384, limits[name] - len(buffers[name]) + 1))
                         if not chunk:
                             selector.unregister(key.fileobj)
