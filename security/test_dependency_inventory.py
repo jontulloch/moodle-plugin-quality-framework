@@ -1185,5 +1185,127 @@ class InventoryTest(unittest.TestCase):
                 read_record(symlink)
 
 
+    def test_central_osv_metadata_selects_completed_main_run_and_required_artifacts(self):
+        from datetime import datetime, timezone
+        from dependency_osv_metadata import fixture_metadata, fixture_pilot, select_plan
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        result = fixture_pilot(now)
+        plan = result["plan"]
+        self.assertEqual([102, 101], result["syntheticCandidateRunIds"])
+        self.assertEqual("101", plan["producer"]["runId"])
+        self.assertEqual("1", plan["producer"]["runAttempt"])
+        self.assertEqual("central-osv-snapshot-manifest", plan["manifestArtifact"]["name"])
+        self.assertEqual(["Packagist"], plan["requiredEcosystems"])
+        self.assertEqual(["central-osv-packagist"], [r["name"] for r in plan["selectedArchives"]])
+        self.assertEqual(3024, plan["plannedArtifactBytes"])
+        workflow, runs, metadata = fixture_metadata(now)
+        plan = select_plan(workflow, runs, metadata.__getitem__, ["npm", "PyPI"], now)
+        self.assertEqual([202, 204], [a["artifactId"] for a in plan["selectedArchives"]])
+        self.assertEqual(5024, plan["plannedArtifactBytes"])
+
+    def test_central_osv_metadata_rejects_untrusted_stale_or_ambiguous_runs(self):
+        from datetime import datetime, timezone, timedelta
+        from dependency_osv_metadata import fixture_metadata, eligible_run, select_plan, PlanError
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        workflow, runs, artifacts = fixture_metadata(now)
+        valid = runs["workflow_runs"][-1]
+        self.assertIsNotNone(eligible_run(valid, 42, now))
+        for k, value in (("head_branch", "feature"), ("event", "pull_request"), ("status", "in_progress"),
+                         ("conclusion", "failure"), ("path", ".github/workflows/other.yml"),
+                         ("workflow_id", 43), ("run_attempt", 2), ("run_attempt", True),
+                         ("head_sha", "invalid"), ("repository", {"id": 99, "full_name": "other/repo"}),
+                         ("head_repository", {"id": 99, "full_name": "other/repo"}),
+                         ("updated_at", (now - timedelta(days=8)).isoformat())):
+            with self.subTest(field=k):
+                self.assertIsNone(eligible_run(dict(valid, **{k: value}), 42, now))
+        def no_request(_):
+            self.fail("Ineligible run must not request artifact metadata")
+        with self.assertRaises(PlanError):
+            select_plan(workflow, runs, no_request, ["Packagist"], now + timedelta(days=8))
+        for wrong in (dict(workflow, state="disabled_manually"), dict(workflow, path="wrong"),
+                      dict(workflow, url="https://example.invalid/workflow")):
+            with self.assertRaises(PlanError):
+                select_plan(wrong, runs, no_request, ["Packagist"], now)
+        for wrong in (dict(runs, total_count=2), dict(runs, workflow_runs=[valid] * 5)):
+            with self.assertRaises(PlanError):
+                select_plan(workflow, wrong, no_request, ["Packagist"], now)
+
+    def test_central_osv_metadata_rejects_partial_duplicate_expired_and_mismatched_artifacts(self):
+        from copy import deepcopy
+        from datetime import datetime, timezone, timedelta
+        from dependency_osv_metadata import fixture_metadata, select_plan, PlanError, WRAPPER_ALLOWANCE
+        from dependency_osv_archive import DOWNLOAD_BUDGETS
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        workflow, runs, metadata = fixture_metadata(now)
+        for field, value in (("expired", True), ("digest", "invalid"),
+                             ("size_in_bytes", DOWNLOAD_BUDGETS["npm"] + WRAPPER_ALLOWANCE + 1),
+                             ("archive_download_url", "https://example.invalid/artifact"),
+                             ("expires_at", (now - timedelta(seconds=1)).isoformat()),
+                             ("created_at", (now - timedelta(hours=4)).isoformat())):
+            bad = deepcopy(metadata)
+            bad[101]["artifacts"][1][field] = value
+            with self.subTest(field=field), self.assertRaises(PlanError):
+                # npm is unselected, but the entire central publication must be consistent.
+                select_plan(workflow, runs, bad.__getitem__, ["Packagist"], now)
+        for field, value in (("id", 999), ("repository_id", 99), ("head_repository_id", 99),
+                             ("head_branch", "feature"), ("head_sha", "c" * 40)):
+            bad = deepcopy(metadata)
+            bad[101]["artifacts"][1]["workflow_run"][field] = value
+            with self.subTest(field=field), self.assertRaises(PlanError):
+                select_plan(workflow, runs, bad.__getitem__, ["Packagist"], now)
+        bad = deepcopy(metadata)
+        bad[101]["artifacts"].pop(1)
+        bad[101]["total_count"] -= 1
+        with self.assertRaises(PlanError):
+            select_plan(workflow, runs, bad.__getitem__, ["Packagist"], now)
+        bad = deepcopy(metadata)
+        bad[101]["artifacts"].append(bad[101]["artifacts"][0])
+        bad[101]["total_count"] += 1
+        with self.assertRaises(PlanError):
+            select_plan(workflow, runs, bad.__getitem__, ["Packagist"], now)
+        bad = deepcopy(metadata)
+        bad[101]["total_count"] += 1
+        with self.assertRaises(PlanError):
+            select_plan(workflow, runs, bad.__getitem__, ["Packagist"], now)
+
+    def test_central_osv_metadata_resolver_only_requests_fixed_public_metadata(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        from dependency_osv_metadata import (fixture_metadata, public_plan, get_metadata, PlanError,
+                                              WORKFLOW_FILE, RUN_QUERY, ARTIFACT_QUERY, API)
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        workflow, runs, artifacts = fixture_metadata(now)
+        with patch("dependency_osv_metadata.get_metadata",
+                   side_effect=[workflow, runs, artifacts[102], artifacts[101]]) as mock:
+            result = public_plan(["Packagist"], now)
+            self.assertEqual("101", result["producer"]["runId"])
+            self.assertEqual(["/actions/workflows/" + WORKFLOW_FILE,
+                              "/actions/workflows/42/runs" + RUN_QUERY,
+                              "/actions/runs/102/artifacts" + ARTIFACT_QUERY,
+                              "/actions/runs/101/artifacts" + ARTIFACT_QUERY],
+                             [call.args[0] for call in mock.call_args_list])
+        with tempfile.TemporaryDirectory() as tmp, patch("dependency_osv_metadata.capture") as mock:
+            root = Path(tmp)
+            valid = "/actions/workflows/" + WORKFLOW_FILE
+            mock.return_value = (b'{"id":42}\n200', b"", 0, {})
+            self.assertEqual({"id": 42}, get_metadata(valid, root))
+            args, kwargs = mock.call_args
+            self.assertEqual(API + valid, args[0][-1])
+            self.assertNotIn("--location", args[0])
+            self.assertFalse(any("Authorization" in a for a in args[0]))
+            self.assertEqual({"PATH", "HOME"}, set(kwargs["env"]))
+            self.assertEqual(15, kwargs["timeout"])
+            for bad in ((b'{"id":42}\n302', b"", 0, {}), (b'{"id":42}\n200', b"", 22, {}),
+                        (b'{"id":1,"id":2}\n200', b"", 0, {})):
+                mock.return_value = bad
+                with self.assertRaises(PlanError):
+                    get_metadata(valid, root)
+            mock.reset_mock()
+            for endpoint in ("/actions/artifacts/201/zip", "https://example.invalid", "/actions/runs/101/artifacts"):
+                with self.assertRaises(PlanError):
+                    get_metadata(endpoint, root)
+            mock.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
