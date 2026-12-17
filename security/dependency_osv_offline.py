@@ -12,6 +12,7 @@ from dependency_control_capture import capture, CaptureLimitError, MAX_STDOUT
 from dependency_osv_archive import inspect_archive
 from dependency_osv_controls import DIGEST, RELEASE, SIZE, verify_binary, EvidenceError
 from dependency_packages import parse_json
+from dependency_network_isolation import verify_network_isolation, IsolationError
 
 SPECS = (
     ("npm", "pqc-synthetic-offline-control", "PQC-TEST-NPM"),
@@ -116,15 +117,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--parent-network-namespace", required=True,
+                        help="Network namespace identity captured before isolation")
     args = parser.parse_args()
-    evidence = {"schemaVersion": 1, "status": "Review required",
+    evidence = {"schemaVersion": 2, "status": "Review required",
                 "scope": "Synthetic local advisory matching only; no project assessment",
                 "mode": "offline", "syntheticOnly": True, "networkIsolationVerified": False,
+                "networkIsolationMode": "linux-network-namespace", "isolationChecks": {},
                 "liveDatabaseVerified": False, "scannerVersion": RELEASE, "scannerSha256": DIGEST,
                 "scannerBytes": SIZE, "digestVerified": False, "archivesUnchanged": False,
                 "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
                 "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""), "archives": [], "sets": []}
     try:
+        evidence["isolationChecks"]["before"] = verify_network_isolation(args.parent_network_namespace)
         verify_binary(args.binary)
         evidence["digestVerified"] = True
         with tempfile.TemporaryDirectory(prefix="osv-synthetic-db-") as directory:
@@ -139,9 +144,11 @@ def main():
             if after != evidence["archives"]:
                 raise EvidenceError("Synthetic advisory archives changed during scanning")
             evidence["archivesUnchanged"] = True
+        evidence["isolationChecks"]["after"] = verify_network_isolation(args.parent_network_namespace)
+        evidence["networkIsolationVerified"] = True
         controls = [c for s in evidence["sets"] for c in s["controls"]]
         evidence["status"] = "Pass" if len(controls) == 6 and all(c["status"] == "Pass" for c in controls) else "Fail"
-    except (EvidenceError, CaptureLimitError) as error:
+    except (EvidenceError, CaptureLimitError, IsolationError) as error:
         evidence["reason"] = str(error)
     except subprocess.TimeoutExpired:
         evidence["reason"] = "Offline scanner command timed out"
@@ -151,7 +158,8 @@ def main():
     evidence["completedAt"] = datetime.now(timezone.utc).isoformat()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
-    print("Synthetic offline OSV-Scanner controls:", evidence["status"])
+    print("Synthetic isolated offline OSV-Scanner controls:", evidence["status"])
+    print("OS-level network isolation verified:", evidence["networkIsolationVerified"])
     if "reason" in evidence:
         print("Offline scanner diagnostic:", evidence.get("activeSet", "setup"), "-", evidence["reason"])
     return 0 if evidence["status"] == "Pass" else 1

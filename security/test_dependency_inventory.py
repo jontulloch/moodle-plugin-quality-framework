@@ -878,5 +878,82 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual(["Pass"] * 3, [c["status"] for c in run["controls"]])
 
 
+    def test_osv_network_namespace_requires_loopback_only_and_dropped_privileges(self):
+        from dependency_network_isolation import validate_context, IsolationError
+        status = "\n".join(["NoNewPrivs:\t1"] +
+                           [k + ":\t0000000000000000" for k in
+                            ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")])
+        valid = ["net:[123]", "net:[456]", ["lo"], (1001,) * 3, (1001,) * 3, [], status]
+        validate_context(*valid)
+        for index, bad in (
+                (0, "invalid"), (1, valid[0]), (2, ["eth0", "lo"]), (2, []),
+                (3, (0, 0, 0)), (3, (1001, 1001, 0)), (4, (0, 0, 0)), (5, [1001]),
+                (6, status.replace("NoNewPrivs:\t1", "NoNewPrivs:\t0")),
+                (6, status.replace("CapBnd:\t0000000000000000", "CapBnd:\t0000000000000001")),
+                (6, status.replace("CapAmb", "MissingCapAmb"))):
+            candidate = valid.copy()
+            candidate[index] = bad
+            with self.subTest(index=index, bad=bad), self.assertRaises(IsolationError):
+                validate_context(*candidate)
+
+    def test_osv_network_route_checks_fail_closed_without_sending_payload(self):
+        import errno
+        import socket
+        from unittest.mock import patch
+        from dependency_network_isolation import probe_route, IsolationError
+        with patch("dependency_network_isolation.socket.socket") as factory:
+            sock = factory.return_value.__enter__.return_value
+            address = ("192.0.2.1", 9)
+            sock.connect.side_effect = OSError(errno.ENETUNREACH, "unreachable")
+            self.assertEqual("Unreachable", probe_route(socket.AF_INET, address))
+            factory.assert_called_once_with(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.connect.assert_called_once_with(address)
+            sock.send.assert_not_called()
+            sock.sendto.assert_not_called()
+            sock.sendall.assert_not_called()
+            sock.connect.side_effect = None
+            with self.assertRaises(IsolationError):
+                probe_route(socket.AF_INET, address)
+            sock.connect.side_effect = OSError(errno.EACCES, "unexpected permission error")
+            with self.assertRaises(IsolationError):
+                probe_route(socket.AF_INET, address)
+            factory.side_effect = OSError(errno.EAFNOSUPPORT, "unsupported family")
+            self.assertEqual("Unavailable", probe_route(socket.AF_INET6, ("2001:db8::1", 9, 0, 0)))
+            with self.assertRaises(IsolationError):
+                probe_route(socket.AF_INET, address)
+
+    def test_osv_offline_rejects_failed_isolation_before_and_after_scan(self):
+        from unittest.mock import patch
+        from dependency_osv_offline import main, IsolationError
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "evidence.json"
+            argv = ["offline", "/scanner", str(output), "--parent-network-namespace", "net:[123]"]
+            failure = IsolationError("Unexpected external network route")
+            with patch("sys.argv", argv), patch("dependency_osv_offline.verify_network_isolation",
+                                               side_effect=failure), \
+                    patch("dependency_osv_offline.verify_binary") as verify, \
+                    patch("dependency_osv_offline.run_set") as scan:
+                self.assertEqual(1, main())
+                verify.assert_not_called()
+                scan.assert_not_called()
+            result = json.loads(output.read_text())
+            self.assertEqual("Review required", result["status"])
+            self.assertFalse(result["networkIsolationVerified"])
+            self.assertEqual({}, result["isolationChecks"])
+            before = {"namespaceSeparated": True}
+            with patch("sys.argv", argv), patch("dependency_osv_offline.verify_network_isolation",
+                                               side_effect=[before, failure]), \
+                    patch("dependency_osv_offline.verify_binary"), \
+                    patch("dependency_osv_offline.run_set",
+                          return_value={"controls": [{"status": "Pass"}] * 3}) as scan:
+                self.assertEqual(1, main())
+                self.assertEqual(2, scan.call_count)
+            result = json.loads(output.read_text())
+            self.assertEqual("Review required", result["status"])
+            self.assertFalse(result["networkIsolationVerified"])
+            self.assertTrue(result["archivesUnchanged"])
+            self.assertEqual({"before": before}, result["isolationChecks"])
+
+
 if __name__ == "__main__":
     unittest.main()
