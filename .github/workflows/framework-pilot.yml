@@ -138,6 +138,16 @@ jobs:
           path: dependency-controls/snapshot-selection-fixtures.json
           retention-days: 7
           if-no-files-found: error
+      - name: Verify central OSV manifest wrapper using synthetic artifacts
+        run: python3 security/dependency_osv_manifest_gate.py dependency-controls/snapshot-manifest-fixtures.json --mode fixture
+      - name: Upload synthetic manifest gate evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-manifest-fixtures
+          path: dependency-controls/snapshot-manifest-fixtures.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Verify synthetic OSV-Scanner controls in isolated network namespace
         run: |
           set -euo pipefail

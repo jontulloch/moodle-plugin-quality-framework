@@ -1307,5 +1307,138 @@ class InventoryTest(unittest.TestCase):
             mock.assert_not_called()
 
 
+    def test_central_osv_manifest_gate_fixture_rejections(self):
+        from datetime import datetime, timezone
+        from dependency_osv_manifest_gate import fixture_pilot
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        result, controls = fixture_pilot(now)
+        self.assertTrue(result["manifestVerified"])
+        self.assertFalse(result["archiveRetrievalPermitted"])
+        self.assertFalse(result["readyForScanning"])
+        self.assertEqual(["Packagist"], result["requiredEcosystems"])
+        self.assertEqual("101", result["producer"]["runId"])
+        self.assertEqual(1, len(result["selectedArchives"]))
+        expected = result["selectedArchives"][0]["expectedArchive"]
+        self.assertEqual("Packagist", expected["ecosystem"])
+        self.assertEqual(expected["archiveBytes"], result["selectedInnerArchiveBytes"])
+        self.assertEqual({"digestMismatch", "extraMember", "producerMismatch"},
+                         {row["case"] for row in controls})
+        self.assertTrue(all(row["status"] == "Pass" and row["assessment"] == "Review required"
+                            for row in controls))
+
+    def test_central_osv_manifest_gate_rejects_unsafe_wrappers(self):
+        from datetime import datetime, timezone
+        import stat
+        import zipfile
+        from dependency_osv_manifest_gate import (fixture_plan, write_fixture_wrapper, plan_with_fixture_wrapper,
+                                                   verify_manifest_wrapper, GateError, MAX_MANIFEST_BYTES)
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wrapper, plan, manifest = fixture_plan(root, now, ["Packagist"])
+            payload = json.dumps(manifest).encode()
+            for members in ([("../snapshot.json", payload)], [("snapshot.json/", payload)],
+                            [("snapshot.json", payload), ("extra", b"x")],
+                            [("snapshot.json", b"x" * (MAX_MANIFEST_BYTES + 1))],
+                            [("snapshot.json", b'{"kind":"fixture","kind":"live"}')]):
+                bad = root / "bad.zip"
+                write_fixture_wrapper(bad, members)
+                with self.subTest(members=[m[0] for m in members]), self.assertRaises(GateError):
+                    verify_manifest_wrapper(bad, plan_with_fixture_wrapper(plan, bad), now, kind="fixture")
+            info = zipfile.ZipInfo("snapshot.json")
+            info.create_system = 3
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+            with zipfile.ZipFile(bad, "w") as archive:
+                archive.writestr(info, payload)
+            with self.assertRaises(GateError):
+                verify_manifest_wrapper(bad, plan_with_fixture_wrapper(plan, bad), now, kind="fixture")
+            bad.write_bytes(b"not a ZIP")
+            with self.assertRaises(GateError):
+                verify_manifest_wrapper(bad, plan_with_fixture_wrapper(plan, bad), now, kind="fixture")
+            bad.write_bytes(wrapper.read_bytes()[:-1])
+            with self.assertRaises(GateError):
+                verify_manifest_wrapper(bad, plan, now, kind="fixture")
+            link = root / "link.zip"
+            link.symlink_to(wrapper)
+            with self.assertRaises(GateError):
+                verify_manifest_wrapper(link, plan, now, kind="fixture")
+
+    def test_central_osv_manifest_gate_binds_identity_timing_and_wrapper_size(self):
+        from copy import deepcopy
+        from datetime import datetime, timezone, timedelta
+        from dependency_osv_manifest_gate import (fixture_plan, write_fixture_wrapper, plan_with_fixture_wrapper,
+                                                   verify_manifest_wrapper, GateError, PlanError, ManifestError)
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wrapper, plan, manifest = fixture_plan(root, now, ["Packagist"])
+            for field, value in (("artifactId", plan["manifestArtifact"]["artifactId"]),
+                                 ("downloadUrl", "https://example.invalid/"),
+                                 ("expiresAt", now.isoformat()),
+                                 ("createdAt", (now - timedelta(hours=4)).isoformat())):
+                bad = deepcopy(plan)
+                bad["selectedArchives"][0][field] = value
+                with self.subTest(field=field), self.assertRaises((GateError, PlanError)):
+                    verify_manifest_wrapper(wrapper, bad, now, kind="fixture")
+            bad = deepcopy(plan)
+            ref = bad["selectedArchives"][0]
+            ref["sizeBytes"] = next(r["archiveBytes"] for r in manifest["archives"]
+                                    if r["ecosystem"] == "Packagist") - 1
+            bad["plannedArtifactBytes"] = bad["manifestArtifact"]["sizeBytes"] + ref["sizeBytes"]
+            with self.assertRaises(GateError):
+                verify_manifest_wrapper(wrapper, bad, now, kind="fixture")
+            bad = deepcopy(plan)
+            bad["producer"]["revision"] = "d" * 40
+            with self.assertRaises(ManifestError):
+                verify_manifest_wrapper(wrapper, bad, now, kind="fixture")
+            wrong = deepcopy(manifest)
+            early = (now - timedelta(hours=1)).isoformat()
+            wrong["createdAt"] = early
+            for row in wrong["archives"]:
+                row["retrievedAt"] = row["sourceLastModified"] = early
+            bad_zip = root / "early.zip"
+            write_fixture_wrapper(bad_zip, [("snapshot.json", json.dumps(wrong).encode())])
+            with self.assertRaises(GateError):
+                verify_manifest_wrapper(bad_zip, plan_with_fixture_wrapper(plan, bad_zip), now, kind="fixture")
+            with self.assertRaises(ManifestError):
+                verify_manifest_wrapper(wrapper, plan, now)
+
+    def test_central_osv_manifest_gate_live_contract_and_failed_resolution(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        from dependency_osv_archive import BASE
+        from dependency_osv_snapshot import artifact_name
+        from dependency_osv_manifest_gate import (fixture_plan, write_fixture_wrapper, plan_with_fixture_wrapper,
+                                                   verify_manifest_wrapper, main, PlanError)
+        now = datetime.now(timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wrapper, plan, manifest = fixture_plan(root, now, ["Packagist"])
+            # Mock a live-shaped manifest only in this test; do not publish or download anything.
+            manifest["kind"] = "live"
+            for row in manifest["archives"]:
+                row["source"] = BASE + row["ecosystem"] + "/all.zip"
+                row["artifactName"] = artifact_name(row["ecosystem"], "live")
+            write_fixture_wrapper(wrapper, [("snapshot.json", json.dumps(manifest).encode())])
+            plan = plan_with_fixture_wrapper(plan, wrapper)
+            result = verify_manifest_wrapper(wrapper, plan, now)
+            self.assertTrue(result["archiveRetrievalPermitted"])
+            self.assertFalse(result["readyForScanning"])
+            output = root / "evidence.json"
+            argv = ["gate", str(output), "--mode", "verify", "--manifest-zip", str(wrapper),
+                    "--ecosystem", "Packagist"]
+            with patch("sys.argv", argv), patch("dependency_osv_manifest_gate.public_plan",
+                                                side_effect=PlanError("No eligible publication")) as resolver, \
+                    patch("dependency_osv_manifest_gate.verify_manifest_wrapper") as gate:
+                self.assertEqual(1, main())
+                resolver.assert_called_once()
+                gate.assert_not_called()
+            evidence = json.loads(output.read_text())
+            self.assertEqual("Review required", evidence["status"])
+            self.assertFalse(evidence["archiveRetrievalPermitted"])
+            self.assertFalse(evidence["manifestVerified"])
+            self.assertFalse(evidence["artifactBodiesDownloaded"])
+
+
 if __name__ == "__main__":
     unittest.main()

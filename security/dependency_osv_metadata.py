@@ -113,7 +113,8 @@ def validate_artifact(row, name, limit, run, now):
             or not now < expires <= created + MAX_AGE + CLOCK_TOLERANCE or expires <= created):
         raise PlanError("Central artifact timing or retention inconsistent")
     return {"artifactId": artifact_id, "name": name, "sizeBytes": row["size_in_bytes"],
-            "artifactDigest": row["digest"], "expiresAt": expires.isoformat(), "downloadUrl": url + "/zip"}
+            "artifactDigest": row["digest"], "createdAt": created.isoformat(),
+            "expiresAt": expires.isoformat(), "downloadUrl": url + "/zip"}
 
 
 def artifacts_for_run(metadata, run, now):
@@ -177,6 +178,7 @@ def select_plan(workflow, runs, load_artifacts, required, now):
         selected = [{"ecosystem": e, **archives[e]} for e in required]
         validate_identity(candidate["producer"])
         return {"producer": candidate["producer"], "workflowId": workflow_id,
+                "runStartedAt": candidate["started"].isoformat(),
                 "runCompletedAt": candidate["completed"].isoformat(), "publicationComplete": True,
                 "manifestArtifact": manifest, "requiredEcosystems": list(required), "selectedArchives": selected,
                 "plannedArtifactBytes": manifest["sizeBytes"] + sum(a["sizeBytes"] for a in selected)}
@@ -277,7 +279,7 @@ def main():
     args = parser.parse_args()
     if args.mode == "resolve" and not args.ecosystem:
         parser.error("resolve requires at least one explicitly selected ecosystem")
-    evidence = {"schemaVersion": 1, "status": "Review required", "syntheticOnly": args.mode == "fixture",
+    evidence = {"schemaVersion": 2, "status": "Review required", "syntheticOnly": args.mode == "fixture",
                 "metadataSource": "synthetic" if args.mode == "fixture" else "public-github-rest",
                 "scope": "Metadata selection only; no advisory or artifact download",
                 "artifactBodiesDownloaded": False, "manifestVerified": False, "readyForScanning": False,
