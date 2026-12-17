@@ -979,5 +979,103 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual("after", result["isolationPhase"])
 
 
+    def test_osv_snapshot_negative_controls_reject_all_nine_before_scanner(self):
+        from unittest.mock import patch
+        from dependency_osv_offline import SPECS, NEGATIVE_CASES, run_negative_control
+        with patch("dependency_osv_offline.run_set") as scan:
+            for ecosystem, _, _ in SPECS:
+                for case, issue in NEGATIVE_CASES.items():
+                    with self.subTest(ecosystem=ecosystem, case=case):
+                        result = run_negative_control(ecosystem, case)
+                        self.assertEqual("Pass", result["status"])
+                        self.assertEqual("Review required", result["assessment"])
+                        self.assertEqual(issue, result["observedIssue"])
+                        self.assertTrue(result["preflightRejected"])
+            scan.assert_not_called()
+
+    def test_osv_snapshot_rejects_incomplete_manifest_and_post_scan_changes(self):
+        from unittest.mock import patch
+        from dependency_osv_offline import (create_archives, verify_snapshot, archive_path,
+                                            run_guarded_set, SnapshotError)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            expected = create_archives(root)
+            verify_snapshot(root, expected)
+            for manifest in (None, expected[:2], [expected[0]] * 3,
+                             [dict(expected[0], sha256="not-a-digest"), *expected[1:]]):
+                with self.subTest(manifest=manifest), self.assertRaises(SnapshotError) as error:
+                    verify_snapshot(root, manifest)
+                self.assertEqual("manifest", error.exception.issue)
+            def fake_scan(binary, db_root, index):
+                archive_path(db_root, "PyPI").unlink()
+                return {"controls": [{"status": "Pass"}] * 3}
+            with patch("dependency_osv_offline.run_set", side_effect=fake_scan) as scan:
+                with self.assertRaises(SnapshotError) as error:
+                    run_guarded_set(Path("/scanner"), root, 1, expected)
+                self.assertEqual("missing", error.exception.issue)
+                self.assertEqual("PyPI", error.exception.ecosystem)
+                self.assertEqual("after", error.exception.phase)
+                scan.assert_called_once()
+
+    def test_osv_snapshot_missing_or_unsafe_archive_cannot_return_clean_evidence(self):
+        from unittest.mock import patch
+        from dependency_osv_offline import (create_archives, verify_snapshot, archive_path,
+                                            SnapshotError, main)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            expected = create_archives(root)
+            path = archive_path(root, "npm")
+            path.unlink()
+            path.symlink_to(archive_path(root, "PyPI"))
+            with self.assertRaises(SnapshotError) as error:
+                verify_snapshot(root, expected)
+            self.assertEqual("invalid", error.exception.issue)
+            self.assertEqual("npm", error.exception.ecosystem)
+            output = root / "evidence.json"
+            argv = ["offline", "/scanner", str(output), "--parent-network-namespace", "net:[123]"]
+            def missing_positive_archive(db_root):
+                manifest = create_archives(db_root)
+                if db_root.name.startswith("osv-synthetic-db-"):
+                    archive_path(db_root, "npm").unlink()
+                return manifest
+            with patch("sys.argv", argv), patch("dependency_osv_offline.verify_network_isolation",
+                                               return_value={"namespaceSeparated": True}), \
+                    patch("dependency_osv_offline.verify_binary"), \
+                    patch("dependency_osv_offline.create_archives", side_effect=missing_positive_archive), \
+                    patch("dependency_osv_offline.run_set") as scan:
+                self.assertEqual(1, main())
+                scan.assert_not_called()
+            evidence = json.loads(output.read_text())
+            self.assertEqual("Review required", evidence["status"])
+            self.assertFalse(evidence["snapshotVerified"])
+            self.assertEqual("missing", evidence["snapshotIssue"])
+            self.assertEqual("npm", evidence["snapshotEcosystem"])
+            self.assertEqual("before", evidence["snapshotPhase"])
+            self.assertEqual([], evidence["sets"])
+            self.assertEqual(9, len(evidence["negativeControls"]))
+            self.assertTrue(all(row["status"] == "Pass" for row in evidence["negativeControls"]))
+
+    def test_osv_snapshot_negative_control_failure_blocks_positive_scan(self):
+        from unittest.mock import patch
+        from dependency_osv_offline import main
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "evidence.json"
+            argv = ["offline", "/scanner", str(output), "--parent-network-namespace", "net:[123]"]
+            failure = {"status": "Fail", "assessment": "Unavailable", "preflightRejected": False}
+            with patch("sys.argv", argv), patch("dependency_osv_offline.verify_network_isolation",
+                                               return_value={"namespaceSeparated": True}), \
+                    patch("dependency_osv_offline.verify_binary"), \
+                    patch("dependency_osv_offline.run_negative_control", return_value=failure), \
+                    patch("dependency_osv_offline.run_set") as scan:
+                self.assertEqual(1, main())
+                scan.assert_not_called()
+            evidence = json.loads(output.read_text())
+            self.assertEqual("Review required", evidence["status"])
+            self.assertFalse(evidence["snapshotVerified"])
+            self.assertFalse(evidence["networkIsolationVerified"])
+            self.assertEqual([failure], evidence["negativeControls"])
+            self.assertEqual([], evidence["sets"])
+
+
 if __name__ == "__main__":
     unittest.main()
