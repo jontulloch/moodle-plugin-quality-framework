@@ -896,31 +896,53 @@ class InventoryTest(unittest.TestCase):
             with self.subTest(index=index, bad=bad), self.assertRaises(IsolationError):
                 validate_context(*candidate)
 
-    def test_osv_network_route_checks_fail_closed_without_sending_payload(self):
-        import errno
-        import socket
+    def test_osv_network_route_tables_reject_external_and_indirect_routes(self):
+        from dependency_network_isolation import validate_routes, IsolationError, MAX_ROUTE_EVIDENCE
+        for family, local in ((4, "127.0.0.1"), (6, "::1")):
+            accepted = [{"type": "local", "dst": local, "dev": "lo"},
+                        {"type": "unreachable", "dst": "default", "dev": "lo"},
+                        {"type": "blackhole", "dst": "default"}]
+            self.assertEqual({"status": "No external route", "entryCount": 0},
+                             validate_routes(b"[]", family))
+            self.assertEqual(3, validate_routes(json.dumps(accepted).encode(), family)["entryCount"])
+            for bad in (
+                    [{"dst": "default", "dev": "eth0"}],
+                    [{"dst": "default", "dev": "lo"}],
+                    [{"dst": local}],
+                    [{"dst": local, "dev": "lo", "gateway": local}],
+                    [{"type": "unreachable", "dst": "default", "nexthops": []}],
+                    [{"type": "local", "dst": "192.0.2.0/24", "dev": "lo"}],
+                    [{"type": "unknown", "dst": local, "dev": "lo"}],
+                    [{"dev": "lo", "dst": local, "nhid": 1}],
+                    [None], {}, ["unexpected"]):
+                with self.subTest(family=family, bad=bad), self.assertRaises(IsolationError):
+                    validate_routes(json.dumps(bad).encode(), family)
+            for malformed in (b"", b"not JSON", b" " * (MAX_ROUTE_EVIDENCE + 1)):
+                with self.assertRaises(IsolationError):
+                    validate_routes(malformed, family)
+
+    def test_osv_network_route_inspection_checks_all_tables_without_connections(self):
+        import subprocess
         from unittest.mock import patch
-        from dependency_network_isolation import probe_route, IsolationError
-        with patch("dependency_network_isolation.socket.socket") as factory:
-            sock = factory.return_value.__enter__.return_value
-            address = ("192.0.2.1", 9)
-            sock.connect.side_effect = OSError(errno.ENETUNREACH, "unreachable")
-            self.assertEqual("Unreachable", probe_route(socket.AF_INET, address))
-            factory.assert_called_once_with(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.connect.assert_called_once_with(address)
-            sock.send.assert_not_called()
-            sock.sendto.assert_not_called()
-            sock.sendall.assert_not_called()
-            sock.connect.side_effect = None
-            with self.assertRaises(IsolationError):
-                probe_route(socket.AF_INET, address)
-            sock.connect.side_effect = OSError(errno.EACCES, "unexpected permission error")
-            with self.assertRaises(IsolationError):
-                probe_route(socket.AF_INET, address)
-            factory.side_effect = OSError(errno.EAFNOSUPPORT, "unsupported family")
-            self.assertEqual("Unavailable", probe_route(socket.AF_INET6, ("2001:db8::1", 9, 0, 0)))
-            with self.assertRaises(IsolationError):
-                probe_route(socket.AF_INET, address)
+        from dependency_network_isolation import inspect_routes, IsolationError
+        from dependency_control_capture import CaptureLimitError
+        with patch("dependency_network_isolation.capture", return_value=(b"[]", b"", 0, {})) as mock:
+            for family in (4, 6):
+                self.assertEqual("No external route", inspect_routes(family)["status"])
+                args, kwargs = mock.call_args
+                self.assertEqual(["/usr/sbin/ip", "-j", "-" + str(family), "route", "show", "table", "all"],
+                                 args[0])
+                self.assertEqual(5, kwargs["timeout"])
+            for output in ((b"[]", b"", 1, {}), (b"[]", b"warning", 0, {}),
+                           (b'{"unexpected":true}', b"", 0, {})):
+                mock.return_value = output
+                with self.assertRaises(IsolationError):
+                    inspect_routes(4)
+            for exc in (OSError("unavailable"), subprocess.TimeoutExpired("ip", 5), CaptureLimitError("limit")):
+                mock.side_effect = exc
+                with self.assertRaises(IsolationError):
+                    inspect_routes(6)
+
 
     def test_osv_offline_rejects_failed_isolation_before_and_after_scan(self):
         from unittest.mock import patch
@@ -940,6 +962,7 @@ class InventoryTest(unittest.TestCase):
             self.assertEqual("Review required", result["status"])
             self.assertFalse(result["networkIsolationVerified"])
             self.assertEqual({}, result["isolationChecks"])
+            self.assertEqual("before", result["isolationPhase"])
             before = {"namespaceSeparated": True}
             with patch("sys.argv", argv), patch("dependency_osv_offline.verify_network_isolation",
                                                side_effect=[before, failure]), \
@@ -953,6 +976,7 @@ class InventoryTest(unittest.TestCase):
             self.assertFalse(result["networkIsolationVerified"])
             self.assertTrue(result["archivesUnchanged"])
             self.assertEqual({"before": before}, result["isolationChecks"])
+            self.assertEqual("after", result["isolationPhase"])
 
 
 if __name__ == "__main__":

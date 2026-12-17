@@ -120,16 +120,19 @@ def main():
     parser.add_argument("--parent-network-namespace", required=True,
                         help="Network namespace identity captured before isolation")
     args = parser.parse_args()
-    evidence = {"schemaVersion": 2, "status": "Review required",
+    evidence = {"schemaVersion": 3, "status": "Review required",
                 "scope": "Synthetic local advisory matching only; no project assessment",
                 "mode": "offline", "syntheticOnly": True, "networkIsolationVerified": False,
                 "networkIsolationMode": "linux-network-namespace", "isolationChecks": {},
+                "routeVerification": "all-kernel-route-tables",
                 "liveDatabaseVerified": False, "scannerVersion": RELEASE, "scannerSha256": DIGEST,
                 "scannerBytes": SIZE, "digestVerified": False, "archivesUnchanged": False,
                 "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
                 "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""), "archives": [], "sets": []}
     try:
+        evidence["isolationPhase"] = "before"
         evidence["isolationChecks"]["before"] = verify_network_isolation(args.parent_network_namespace)
+        evidence.pop("isolationPhase")
         verify_binary(args.binary)
         evidence["digestVerified"] = True
         with tempfile.TemporaryDirectory(prefix="osv-synthetic-db-") as directory:
@@ -144,7 +147,9 @@ def main():
             if after != evidence["archives"]:
                 raise EvidenceError("Synthetic advisory archives changed during scanning")
             evidence["archivesUnchanged"] = True
+        evidence["isolationPhase"] = "after"
         evidence["isolationChecks"]["after"] = verify_network_isolation(args.parent_network_namespace)
+        evidence.pop("isolationPhase")
         evidence["networkIsolationVerified"] = True
         controls = [c for s in evidence["sets"] for c in s["controls"]]
         evidence["status"] = "Pass" if len(controls) == 6 and all(c["status"] == "Pass" for c in controls) else "Fail"
@@ -161,7 +166,7 @@ def main():
     print("Synthetic isolated offline OSV-Scanner controls:", evidence["status"])
     print("OS-level network isolation verified:", evidence["networkIsolationVerified"])
     if "reason" in evidence:
-        print("Offline scanner diagnostic:", evidence.get("activeSet", "setup"), "-", evidence["reason"])
+        print("Offline scanner diagnostic:", evidence.get("activeSet", evidence.get("isolationPhase", "setup")), "-", evidence["reason"])
     return 0 if evidence["status"] == "Pass" else 1
 
 
