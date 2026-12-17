@@ -24,12 +24,23 @@ VERSIONS = ("1.0.0", "1.0.1")
 FIXTURE_LIMIT = 4096
 
 
-def fixture(index):
+def selected_specs(required=None):
+    if required is None:
+        return SPECS
+    by_ecosystem = {e: (e, n, a) for e, n, a in SPECS}
+    if (not isinstance(required, (list, tuple)) or not required
+            or not all(isinstance(e, str) and e in by_ecosystem for e in required)
+            or len(set(required)) != len(required)):
+        raise EvidenceError("Unsupported synthetic ecosystem selection")
+    return tuple(by_ecosystem[e] for e in required)
+
+
+def fixture(index, required=None):
     if type(index) is not int or index not in (0, 1):
         raise EvidenceError("Unsupported synthetic control set")
     return {"results": [{"packages": [
         {"package": {"ecosystem": ecosystem, "name": name, "version": VERSIONS[index]}}
-        for ecosystem, name, _ in SPECS]}]}
+        for ecosystem, name, _ in selected_specs(required)]}]}
 
 
 NEGATIVE_CASES = {"missing": "missing", "corrupted": "invalid", "incomplete": "mismatch"}
@@ -122,7 +133,7 @@ def verify_snapshot(root, expected):
             raise SnapshotError("mismatch", ecosystem)
 
 
-def evaluate(raw, code, index):
+def evaluate(raw, code, index, required=None):
     """Require exact package coverage and only the expected synthetic advisory IDs."""
     if type(index) is not int or index not in (0, 1) or code not in (0, 1) or len(raw) > MAX_STDOUT:
         raise EvidenceError("Unsupported offline scanner result")
@@ -133,7 +144,7 @@ def evaluate(raw, code, index):
     results = data.get("results") if isinstance(data, dict) else None
     if not isinstance(results, list) or not results:
         raise EvidenceError("Missing offline scanner results")
-    expected = {(e, n, VERSIONS[index]): advisory for e, n, advisory in SPECS}
+    expected = {(e, n, VERSIONS[index]): advisory for e, n, advisory in selected_specs(required)}
     observed = {}
     for result in results:
         if not isinstance(result, dict) or not isinstance(result.get("packages"), list):
@@ -165,11 +176,11 @@ def evaluate(raw, code, index):
             for e, n, v in expected]
 
 
-def run_set(binary, db_root, index):
+def run_set(binary, db_root, index, required=None):
     with tempfile.TemporaryDirectory(prefix="osv-synthetic-set-") as directory:
         root = Path(directory)
         source = root / "osv-scanner.json"
-        source.write_text(json.dumps(fixture(index)), encoding="utf-8")
+        source.write_text(json.dumps(fixture(index, required)), encoding="utf-8")
         config = root / "osv-scanner.toml"
         config.touch()
         env = {"PATH": os.defpath, "HOME": directory, "XDG_CACHE_HOME": str(root / "cache"),
@@ -180,7 +191,7 @@ def run_set(binary, db_root, index):
              "--config", str(config), "--lockfile", "osv-scanner:" + str(source)],
             cwd=root, env=env, timeout=20)
         return {"set": "affected" if index == 0 else "unaffected",
-                "exitCode": code, "controls": evaluate(raw, code, index), **metrics}
+                "exitCode": code, "controls": evaluate(raw, code, index, required), **metrics}
 
 
 def run_guarded_set(binary, db_root, index, expected):

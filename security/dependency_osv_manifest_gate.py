@@ -154,7 +154,7 @@ def write_fixture_wrapper(path, members):
             archive.writestr(info, payload, compress_type=zipfile.ZIP_STORED)
 
 
-def fixture_plan(root, now, required):
+def fixture_plan(root, now, required, *, build_archives=fixture_archives):
     workflow, runs, artifacts = fixture_metadata(now)
     run = runs["workflow_runs"][-1]
     producer = {"repository": run["repository"]["full_name"], "revision": run["head_sha"],
@@ -163,7 +163,7 @@ def fixture_plan(root, now, required):
     retrieved = (started + timedelta(seconds=10)).isoformat()
     created = (started + timedelta(seconds=20)).isoformat()
     rows = [{**r, "source": "synthetic", "retrievedAt": retrieved, "sourceLastModified": retrieved}
-            for r in fixture_archives(root)]
+            for r in build_archives(root)]
     manifest = make_manifest(rows, producer, created, now, kind="fixture")
     wrapper = root / "manifest.zip"
     write_fixture_wrapper(wrapper, [("snapshot.json", json.dumps(manifest).encode("utf-8"))])

@@ -1778,5 +1778,174 @@ class InventoryTest(unittest.TestCase):
             self.assertNotIn(token, output.read_text())
 
 
+    def test_central_selected_offline_stages_only_verified_matching_archive(self):
+        from copy import deepcopy
+        from datetime import datetime, timezone
+        import zipfile
+        from dependency_osv_offline import SPECS, VERSIONS, archive_path
+        from dependency_osv_selected_offline import receive_fixture, stage_verified, verify_staged, StageError
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            publish, receive, db = root / "publish", root / "receive", root / "db"
+            publish.mkdir()
+            receive.mkdir()
+            path, plan, result, calls = receive_fixture(publish, receive, now, ["Packagist"])
+            self.assertEqual(4, calls)
+            self.assertTrue(result["selectedArchivesVerified"])
+            self.assertFalse(result["archiveRetrievalPermitted"])
+            self.assertEqual({"received-manifest.zip", "Packagist.zip"}, {p.name for p in receive.iterdir()})
+            for field, value in (("selectedArchivesVerified", False), ("requiredEcosystems", ["npm"]),
+                                 ("verifiedArchiveBytes", 0), ("verifiedArchives", [])):
+                wrong = dict(result, **{field: value})
+                with self.subTest(field=field), self.assertRaises(StageError):
+                    stage_verified(receive, db, path, plan, wrong, now, kind="fixture")
+                self.assertFalse(db.exists())
+            wrong = deepcopy(result)
+            wrong["verifiedArchives"][0]["artifactId"] += 1
+            with self.assertRaises(StageError):
+                stage_verified(receive, db, path, plan, wrong, now, kind="fixture")
+            (receive / "npm.zip").write_bytes(b"unexpected")
+            with self.assertRaises(StageError):
+                stage_verified(receive, db, path, plan, result, now, kind="fixture")
+            (receive / "npm.zip").unlink()
+            file = receive / "Packagist.zip"
+            raw = file.read_bytes()
+            file.unlink()
+            file.symlink_to(publish / "Packagist.zip")
+            with self.assertRaises(StageError):
+                stage_verified(receive, db, path, plan, result, now, kind="fixture")
+            file.unlink()
+            file.write_bytes(raw)
+            stage = stage_verified(receive, db, path, plan, result, now, kind="fixture")
+            self.assertEqual(stage, verify_staged(db, path, plan, now, kind="fixture"))
+            self.assertEqual({"received-manifest.zip"}, {p.name for p in receive.iterdir()})
+            self.assertEqual({"Packagist"}, {p.name for p in (db / "osv-scalibr").iterdir()})
+            self.assertFalse(archive_path(db, "npm").exists())
+            self.assertFalse(archive_path(db, "PyPI").exists())
+            _, name, advisory = next(spec for spec in SPECS if spec[0] == "Packagist")
+            with zipfile.ZipFile(archive_path(db, "Packagist")) as archive:
+                data = json.loads(archive.read(advisory + ".json"))
+            self.assertEqual(name, data["affected"][0]["package"]["name"])
+            self.assertEqual([VERSIONS[0]], data["affected"][0]["versions"])
+
+    def test_central_selected_offline_preflight_and_post_scan_integrity_guards(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        from dependency_network_isolation import IsolationError
+        from dependency_osv_offline import archive_path
+        from dependency_osv_selected_offline import (receive_fixture, stage_verified, verify_staged,
+                                                     guarded_set, reject_changed_stage, StageError)
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        parent = "net:[123]"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            publish, receive, db = root / "publish", root / "receive", root / "db"
+            publish.mkdir()
+            receive.mkdir()
+            path, plan, result, _ = receive_fixture(publish, receive, now, ["Packagist"])
+            stage = stage_verified(receive, db, path, plan, result, now, kind="fixture")
+            with patch("dependency_osv_selected_offline.verify_network_isolation"), \
+                    patch("dependency_osv_selected_offline.run_set") as scan:
+                controls = reject_changed_stage(db, path, plan, stage, parent, lambda: now)
+                self.assertEqual(3, len(controls))
+                self.assertTrue(all(c["status"] == "Pass" and c["preflightRejected"] for c in controls))
+                scan.assert_not_called()
+            self.assertEqual(stage, verify_staged(db, path, plan, now, kind="fixture"))
+            with patch("dependency_osv_selected_offline.verify_network_isolation",
+                       side_effect=IsolationError("Unexpected external network route")), \
+                    patch("dependency_osv_selected_offline.run_set") as scan:
+                with self.assertRaises(IsolationError):
+                    guarded_set(Path("/scanner"), db, path, plan, stage, 0, parent, clock=lambda: now)
+                scan.assert_not_called()
+            with patch("dependency_osv_selected_offline.verify_network_isolation",
+                       side_effect=[{}, IsolationError("Unexpected external network route")]), \
+                    patch("dependency_osv_selected_offline.run_set", return_value={"controls": []}) as scan:
+                with self.assertRaises(IsolationError):
+                    guarded_set(Path("/scanner"), db, path, plan, stage, 0, parent, clock=lambda: now)
+                scan.assert_called_once_with(Path("/scanner"), db, 0, required=["Packagist"])
+            def mutate(*args, **kwargs):
+                p = archive_path(db, "Packagist")
+                raw = p.read_bytes()
+                p.write_bytes(bytes([raw[0] ^ 1]) + raw[1:])
+                return {"controls": []}
+            with patch("dependency_osv_selected_offline.verify_network_isolation"), \
+                    patch("dependency_osv_selected_offline.run_set", side_effect=mutate) as scan:
+                with self.assertRaisesRegex(StageError, "fingerprint changed"):
+                    guarded_set(Path("/scanner"), db, path, plan, stage, 1, parent, clock=lambda: now)
+                scan.assert_called_once()
+
+    def test_osv_selected_offline_scanner_input_and_result_scope(self):
+        from unittest.mock import patch
+        from dependency_osv_offline import fixture, evaluate, run_set, SPECS, EvidenceError
+        required = ["Packagist"]
+        _, name, advisory = next(spec for spec in SPECS if spec[0] == "Packagist")
+        for index in (0, 1):
+            data = fixture(index, required)
+            packages = data["results"][0]["packages"]
+            self.assertEqual(["Packagist"], [row["package"]["ecosystem"] for row in packages])
+            if index == 0:
+                packages[0]["vulnerabilities"] = [{"id": advisory}]
+            raw = json.dumps(data).encode()
+            self.assertEqual(["Pass"], [row["status"] for row in evaluate(raw, int(index == 0), index, required)])
+            with self.assertRaises(EvidenceError):
+                evaluate(raw, int(index == 0), index)
+            def fake(args, **kw):
+                self.assertIn("--offline", args)
+                self.assertIn("--no-resolve", args)
+                self.assertNotIn("--download-offline-databases", args)
+                source = Path(args[args.index("--lockfile") + 1].removeprefix("osv-scanner:"))
+                self.assertEqual(fixture(index, required), json.loads(source.read_text()))
+                self.assertEqual({"PATH", "HOME", "XDG_CACHE_HOME", "TMPDIR"}, set(kw["env"]))
+                return raw, b"", int(index == 0), {}
+            with tempfile.TemporaryDirectory() as tmp, patch("dependency_osv_offline.capture", side_effect=fake):
+                result = run_set(Path("/scanner"), Path(tmp), index, required)
+                self.assertEqual([name], [row["package"] for row in result["controls"]])
+        for invalid in ([], ["npm", "npm"], ["unsupported"]):
+            with self.assertRaises(EvidenceError):
+                fixture(0, invalid)
+
+    def test_central_selected_offline_cli_requires_isolation_and_all_guards(self):
+        from unittest.mock import patch
+        from dependency_network_isolation import IsolationError
+        from dependency_osv_offline import fixture, evaluate, SPECS
+        from dependency_osv_selected_offline import main
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "selected-offline.json"
+            argv = ["selected-offline", "/scanner", str(output), "--parent-network-namespace", "net:[123]"]
+            with patch("sys.argv", argv), patch("dependency_osv_selected_offline.verify_network_isolation",
+                                                side_effect=IsolationError("Unexpected external network route")), \
+                    patch("dependency_osv_selected_offline.verify_binary") as verify, \
+                    patch("dependency_osv_selected_offline.receive_fixture") as receive:
+                self.assertEqual(1, main())
+                verify.assert_not_called()
+                receive.assert_not_called()
+            evidence = json.loads(output.read_text())
+            self.assertFalse(evidence["networkIsolationVerified"])
+            self.assertFalse(evidence["stageVerified"])
+            def mocked_scan(binary, db, index, required):
+                self.assertEqual(["Packagist"], required)
+                self.assertEqual({"Packagist"}, {p.name for p in (db / "osv-scalibr").iterdir()})
+                data = fixture(index, required)
+                if index == 0:
+                    advisory = next(a for e, _, a in SPECS if e == "Packagist")
+                    data["results"][0]["packages"][0]["vulnerabilities"] = [{"id": advisory}]
+                return {"controls": evaluate(json.dumps(data).encode(), int(index == 0), index, required)}
+            with patch("sys.argv", argv), patch("dependency_osv_selected_offline.verify_network_isolation", return_value={}), \
+                    patch("dependency_osv_selected_offline.verify_binary"), \
+                    patch("dependency_osv_selected_offline.run_set", side_effect=mocked_scan) as scan:
+                self.assertEqual(0, main())
+                self.assertEqual(2, scan.call_count)
+            evidence = json.loads(output.read_text())
+            self.assertEqual("Pass", evidence["status"])
+            self.assertTrue(evidence["stageVerified"])
+            self.assertTrue(evidence["archivesUnchanged"])
+            self.assertTrue(evidence["networkIsolationVerified"])
+            self.assertEqual(4, evidence["simulatedRequests"])
+            self.assertFalse(evidence["liveDatabaseVerified"])
+            self.assertFalse(evidence["advisoryArchiveBodiesDownloaded"])
+            self.assertFalse(evidence["readyForScanning"])
+
+
 if __name__ == "__main__":
     unittest.main()
