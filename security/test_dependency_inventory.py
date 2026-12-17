@@ -799,5 +799,84 @@ class InventoryTest(unittest.TestCase):
             row["publishedBytes"] = original
 
 
+    def test_osv_offline_synthetic_archives_are_small_and_reproducible(self):
+        import zipfile
+        from dependency_osv_offline import create_archives, SPECS, VERSIONS, FIXTURE_LIMIT
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            root = Path(a)
+            rows = create_archives(root)
+            self.assertEqual(rows, create_archives(Path(b)))
+            self.assertEqual(3, len(rows))
+            for (ecosystem, name, advisory), row in zip(SPECS, rows):
+                self.assertEqual(ecosystem, row["ecosystem"])
+                self.assertEqual(1, row["advisoryCount"])
+                self.assertLess(row["archiveBytes"], FIXTURE_LIMIT)
+                with zipfile.ZipFile(root / "osv-scalibr" / ecosystem / "all.zip") as archive:
+                    self.assertEqual([advisory + ".json"], archive.namelist())
+                    data = json.loads(archive.read(advisory + ".json"))
+                    self.assertEqual(advisory, data["id"])
+                    self.assertEqual([{"package": {"ecosystem": ecosystem, "name": name},
+                                       "versions": [VERSIONS[0]]}], data["affected"])
+
+    def test_osv_offline_evidence_requires_all_affected_and_unaffected_packages(self):
+        from dependency_osv_offline import fixture, evaluate, SPECS, EvidenceError
+        def result(index, findings):
+            data = fixture(index)
+            for row, (_, _, advisory), found in zip(data["results"][0]["packages"], SPECS, findings):
+                if found:
+                    row["vulnerabilities"] = [{"id": advisory}]
+            return data
+        def check(data, code, index):
+            return evaluate(json.dumps(data).encode(), code, index)
+        positive = result(0, (True, True, True))
+        negative = result(1, (False, False, False))
+        self.assertEqual(["Pass"] * 3, [c["status"] for c in check(positive, 1, 0)])
+        self.assertEqual(["Pass"] * 3, [c["status"] for c in check(negative, 0, 1)])
+        self.assertEqual(["Pass", "Fail", "Pass"],
+                         [c["status"] for c in check(result(0, (True, False, True)), 1, 0)])
+        self.assertEqual(["Fail", "Pass", "Pass"],
+                         [c["status"] for c in check(result(1, (True, False, False)), 1, 1)])
+        with self.assertRaises(EvidenceError):
+            check(positive, 0, 0)
+        with self.assertRaises(EvidenceError):
+            check(negative, 127, 1)
+        positive["results"][0]["packages"][0]["vulnerabilities"][0]["id"] = "UNEXPECTED"
+        with self.assertRaises(EvidenceError):
+            check(positive, 1, 0)
+        negative["results"][0]["packages"].pop()
+        with self.assertRaises(EvidenceError):
+            check(negative, 0, 1)
+        duplicate = result(1, (False, False, False))
+        duplicate["results"][0]["packages"].append(duplicate["results"][0]["packages"][0])
+        with self.assertRaises(EvidenceError):
+            check(duplicate, 0, 1)
+
+    def test_osv_offline_invocation_uses_only_local_fixtures(self):
+        from unittest.mock import patch
+        from dependency_osv_offline import create_archives, run_set, fixture
+        def fake(args, *, cwd, env, timeout):
+            self.assertIn("--offline", args)
+            self.assertNotIn("--download-offline-databases", args)
+            self.assertNotIn("--offline-vulnerabilities", args)
+            self.assertIn("--no-resolve", args)
+            self.assertEqual(str(db_root), args[args.index("--local-db-path") + 1])
+            self.assertEqual({"PATH", "HOME", "XDG_CACHE_HOME", "TMPDIR"}, set(env))
+            self.assertEqual(20, timeout)
+            source = args[args.index("--lockfile") + 1]
+            self.assertEqual("osv-scanner:" + str(cwd / "osv-scanner.json"), source)
+            self.assertEqual(fixture(1), json.loads((cwd / "osv-scanner.json").read_text()))
+            return json.dumps(fixture(1)).encode(), b"", 0, {
+                "elapsedMs": 1, "stdoutBytes": 10, "stderrBytes": 0}
+        with tempfile.TemporaryDirectory() as tmp:
+            db_root = Path(tmp)
+            create_archives(db_root)
+            with patch("dependency_osv_offline.capture", side_effect=fake) as mock:
+                run = run_set(Path("/scanner"), db_root, 1)
+            self.assertEqual(1, mock.call_count)
+            self.assertEqual("unaffected", run["set"])
+            self.assertEqual(0, run["exitCode"])
+            self.assertEqual(["Pass"] * 3, [c["status"] for c in run["controls"]])
+
+
 if __name__ == "__main__":
     unittest.main()
