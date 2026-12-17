@@ -158,6 +158,16 @@ jobs:
           path: dependency-controls/snapshot-transport-fixtures.json
           retention-days: 7
           if-no-files-found: error
+      - name: Verify central selected OSV archive retrieval with synthetic HTTP responses
+        run: python3 security/dependency_osv_selected_archives.py dependency-controls/snapshot-selected-archive-fixtures.json --mode fixture
+      - name: Upload synthetic selected archive verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-selected-archives
+          path: dependency-controls/snapshot-selected-archive-fixtures.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Verify synthetic OSV-Scanner controls in isolated network namespace
         run: |
           set -euo pipefail

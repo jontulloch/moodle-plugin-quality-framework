@@ -1567,5 +1567,216 @@ class InventoryTest(unittest.TestCase):
                 capture(args, cwd=root, env={}, timeout=3, stdin_bytes=value + b"x")
 
 
+    def test_central_osv_selected_archive_fixture_controls(self):
+        from datetime import datetime, timezone
+        from dependency_osv_selected_archives import fixture_pilot
+        result, controls = fixture_pilot(datetime(2026, 12, 17, 12, tzinfo=timezone.utc))
+        self.assertEqual(["Packagist"], result["requiredEcosystems"])
+        self.assertTrue(result["manifestVerified"])
+        self.assertTrue(result["selectedArchivesVerified"])
+        self.assertFalse(result["archiveRetrievalPermitted"])
+        self.assertFalse(result["readyForScanning"])
+        self.assertEqual(["Packagist"], [r["ecosystem"] for r in result["verifiedArchives"]])
+        self.assertEqual(result["verifiedArchives"][0]["archiveBytes"], result["verifiedArchiveBytes"])
+        self.assertEqual(result["verifiedArchives"][0]["wrapperBytes"], result["verifiedArchiveWrapperBytes"])
+        self.assertEqual({"outerDigestMismatch": 4, "innerDigestMismatch": 4, "extraWrapperMember": 4,
+                          "bodyOverrun": 4, "manifestBlocksArchive": 2},
+                         {r["case"]: r["simulatedRequests"] for r in controls})
+        self.assertTrue(all(r["assessment"] == "Review required" and r["status"] == "Pass" for r in controls))
+
+    def test_central_osv_selected_archive_retrieves_only_explicit_multiple_ecosystems(self):
+        from datetime import datetime, timezone
+        from unittest.mock import Mock
+        from dependency_osv_manifest_gate import fixture_plan
+        from dependency_osv_manifest_transport import fixture_http
+        from dependency_osv_selected_archives import retrieve_selected, ArchiveError
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        token = "synthetic_only_not_a_real_credential"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest, plan, _ = fixture_plan(root, now, ["npm", "PyPI"])
+            queue = []
+            for ref in plan["selectedArchives"]:
+                url = "https://fixturestorage.blob.core.windows.net/a?fixture=" + str(ref["artifactId"])
+                queue.append((ref["downloadUrl"], True, fixture_http(302, extra=[(b"Location", url.encode())])))
+                archive_raw = (root / ("wrapper-" + ref["ecosystem"] + ".zip")).read_bytes()
+                queue.append((url, False, fixture_http(200, archive_raw)))
+            expected = [q[0] for q in queue]
+            seen = []
+            def fake(args, **kw):
+                url, api, raw = queue.pop(0)
+                seen.append(url)
+                self.assertIn(('url = "' + url + '"\n').encode(), kw["stdin_bytes"])
+                self.assertEqual(api, b"Authorization: Bearer " in kw["stdin_bytes"])
+                self.assertIn("--globoff", args)
+                self.assertNotIn(url, repr(args))
+                self.assertNotIn(token, repr(args))
+                self.assertEqual({"PATH", "HOME"}, set(kw["env"]))
+                if api:
+                    self.assertNotIn("stdout_sink", kw)
+                    return raw, b"", 0, {}
+                for i in range(0, len(raw), 7):
+                    kw["stdout_sink"](raw[i:i+7])
+                return b"", b"", 0, {}
+            with tempfile.TemporaryDirectory(dir=root) as work:
+                work = Path(work)
+                with self.assertRaises(ArchiveError):
+                    retrieve_selected(manifest, plan, token, work, clock=lambda: now, kind="fixture")
+                result = retrieve_selected(manifest, plan, token, work, clock=lambda: now,
+                                           kind="fixture", capture_fn=fake)
+                self.assertEqual(expected, seen)
+                self.assertFalse(queue)
+                self.assertEqual(["npm", "PyPI"], [r["ecosystem"] for r in result["verifiedArchives"]])
+                self.assertEqual({"npm.zip", "PyPI.zip"}, {p.name for p in work.iterdir()})
+                self.assertEqual(sum(r["archiveBytes"] for r in result["verifiedArchives"]),
+                                 result["verifiedArchiveBytes"])
+
+    def test_central_osv_selected_archive_stream_bounds_and_cleanup(self):
+        from datetime import datetime, timezone
+        from io import BytesIO
+        from unittest.mock import Mock
+        from dependency_osv_manifest_gate import fixture_plan, verify_manifest_wrapper
+        from dependency_osv_manifest_transport import fixture_http, TransportError
+        from dependency_osv_selected_archives import BoundedBody, stream_wrapper, ArchiveError
+        from dependency_control_capture import CaptureLimitError
+        output = BytesIO()
+        body = BoundedBody(output, 3)
+        for chunk in [b"HTTP/1.1 200 OK\r\nContent-Length: 3\r", b"\n\r", b"\na", b"bc"]:
+            body.feed(chunk)
+        body.finish()
+        self.assertEqual(b"abc", output.getvalue())
+        for raw in (b"HTTP/1.1 200 OK\r\nX-A: " + b"x" * 32772,
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nab",
+                    b"HTTP/1.1 302 Found\r\n\r\nabc",
+                    b"HTTP/1.1 200 OK\r\nLocation: x\r\n\r\nabc",
+                    b"HTTP/1.1 200 OK\r\n\r\nabcd"):
+            with self.assertRaises((ArchiveError, TransportError)):
+                BoundedBody(BytesIO(), 3).feed(raw)
+        body = BoundedBody(BytesIO(), 3)
+        body.feed(b"HTTP/1.1 200 OK\r\n\r\nab")
+        with self.assertRaises(ArchiveError):
+            body.finish()
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest, plan, _ = fixture_plan(root, now, ["Packagist"])
+            selected = verify_manifest_wrapper(manifest, plan, now, kind="fixture")["selectedArchives"][0]
+            url = b"https://fixturestorage.blob.core.windows.net/a?fixture=synthetic"
+            def fake(args, **kwargs):
+                if "stdout_sink" not in kwargs:
+                    return fixture_http(302, extra=[(b"Location", url)]), b"", 0, {}
+                kwargs["stdout_sink"](b"HTTP/1.1 200 OK\r\n\r\npart")
+                raise CaptureLimitError("synthetic transfer failed")
+            with self.assertRaises(ArchiveError):
+                stream_wrapper(selected, "synthetic_only_not_a_real_credential", root, capture_fn=fake)
+            self.assertFalse((root / "Packagist.artifact.zip").exists())
+
+    def test_central_osv_selected_archive_rejects_unsafe_members_and_wrong_metrics(self):
+        import stat
+        import zipfile
+        from copy import deepcopy
+        from datetime import datetime, timezone
+        from dependency_osv_manifest_gate import fixture_plan, verify_manifest_wrapper, write_fixture_wrapper, sha256_ref
+        from dependency_osv_selected_archives import verify_wrapper, ArchiveError
+        now = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest, plan, _ = fixture_plan(root, now, ["Packagist"])
+            selected = verify_manifest_wrapper(manifest, plan, now, kind="fixture")["selectedArchives"][0]
+            inner = (root / "Packagist.zip").read_bytes()
+            wrapper = root / "bad.zip"
+            with tempfile.TemporaryDirectory(dir=root) as work:
+                work = Path(work)
+                def reject(expected, path):
+                    bad = deepcopy(expected)
+                    raw = path.read_bytes()
+                    bad["artifact"].update({"sizeBytes": len(raw), "artifactDigest": sha256_ref(raw)})
+                    with self.assertRaises(ArchiveError):
+                        verify_wrapper(path, bad, work)
+                    self.assertFalse((work / "Packagist.zip").exists())
+                for member in ("../Packagist.zip", "Packagist.zip/", "npm.zip"):
+                    write_fixture_wrapper(wrapper, [(member, inner)])
+                    reject(selected, wrapper)
+                write_fixture_wrapper(wrapper, [("Packagist.zip", inner[:-1])])
+                reject(selected, wrapper)
+                entry = zipfile.ZipInfo("Packagist.zip")
+                entry.create_system = 3
+                entry.external_attr = (stat.S_IFLNK | 0o777) << 16
+                with zipfile.ZipFile(wrapper, "w") as z:
+                    z.writestr(entry, inner)
+                reject(selected, wrapper)
+                wrapper.write_bytes(b"not a zip")
+                reject(selected, wrapper)
+                good = root / "wrapper-Packagist.zip"
+                mismatch = deepcopy(selected)
+                mismatch["expectedArchive"]["advisoryCount"] += 1
+                reject(mismatch, good)
+                mismatch = deepcopy(selected)
+                mismatch["expectedArchive"]["expandedBytes"] += 1
+                reject(mismatch, good)
+
+    def test_bounded_subprocess_stream_sink_not_retained_and_overflow_stops(self):
+        import os
+        import sys
+        from dependency_control_capture import capture, CaptureLimitError, MAX_STDOUT
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            size = MAX_STDOUT + 50_000
+            args = [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'x' * " + str(size) + ")"]
+            count = [0]
+            def sink(chunk):
+                count[0] += len(chunk)
+            out, err, code, metrics = capture(args, cwd=root, env={"PATH": os.defpath}, timeout=5,
+                                              stdout_limit=size, stdout_sink=sink)
+            self.assertEqual((b"", b"", 0), (out, err, code))
+            self.assertEqual(size, count[0])
+            self.assertEqual(size, metrics["stdoutBytes"])
+            count[0] = 0
+            with self.assertRaises(CaptureLimitError):
+                capture(args, cwd=root, env={}, timeout=5, stdout_limit=50_000, stdout_sink=sink)
+            self.assertLessEqual(count[0], 50_000)
+            with self.assertRaises(CaptureLimitError):
+                capture(args, cwd=root, env={}, timeout=5, stdout_limit=size)
+
+    def test_central_osv_selected_archive_cli_blocks_before_any_archive_request(self):
+        import os
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        from dependency_osv_manifest_gate import fixture_plan
+        from dependency_osv_selected_archives import main, TOKEN_ENV
+        from dependency_osv_metadata import PlanError
+        token = "synthetic_only_not_a_real_credential"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "selected.json"
+            args = ["selected", str(output), "--mode", "retrieve", "--ecosystem", "Packagist"]
+            with patch("sys.argv", args), patch.dict(os.environ, {}, clear=True), \
+                    patch("dependency_osv_selected_archives.public_plan") as resolver:
+                self.assertEqual(1, main())
+                resolver.assert_not_called()
+            with patch("sys.argv", args), patch.dict(os.environ, {TOKEN_ENV: token}, clear=True), \
+                    patch("dependency_osv_selected_archives.public_plan", side_effect=PlanError("No eligible snapshot")), \
+                    patch("dependency_osv_selected_archives.download_manifest") as download:
+                self.assertEqual(1, main())
+                download.assert_not_called()
+                self.assertNotIn(TOKEN_ENV, os.environ)
+            now = datetime.now(timezone.utc)
+            wrapper, plan, _ = fixture_plan(root, now, ["Packagist"])
+            with patch("sys.argv", args), patch.dict(os.environ, {TOKEN_ENV: token}, clear=True), \
+                    patch("dependency_osv_selected_archives.public_plan", return_value=plan), \
+                    patch("dependency_osv_selected_archives.download_manifest", return_value=wrapper), \
+                    patch("dependency_osv_selected_archives.retrieve_selected") as archives:
+                # A synthetic manifest cannot authorize an actual retrieval.
+                self.assertEqual(1, main())
+                archives.assert_not_called()
+            evidence = json.loads(output.read_text())
+            self.assertEqual("Review required", evidence["status"])
+            self.assertFalse(evidence["archiveRetrievalStageStarted"])
+            self.assertFalse(evidence["archiveRetrievalPermitted"])
+            self.assertFalse(evidence["selectedArchivesVerified"])
+            self.assertFalse(evidence["readyForScanning"])
+            self.assertNotIn(token, output.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

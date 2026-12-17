@@ -7,15 +7,17 @@ import time
 
 MAX_STDOUT = 1_000_000
 MAX_STDERR = 65_536
+MAX_STREAM_STDOUT = 301_000_000  # One bounded ecosystem artifact plus headers.
 
 
 class CaptureLimitError(ValueError):
     """Fixed diagnostic; never include child output."""
 
 
-def capture(args, *, cwd, env, timeout, stdin_bytes=None, stdout_limit=MAX_STDOUT):
+def capture(args, *, cwd, env, timeout, stdin_bytes=None, stdout_limit=MAX_STDOUT, stdout_sink=None):
     """Bound retained stdout/stderr; terminate process group on timeout/overflow.
 
+    Optional trusted stdout sink receives bounded chunks without retaining them here.
     Intended for the Linux CI runner, not a general sandbox or disk/network quota.
     """
     start = time.monotonic()
@@ -23,9 +25,11 @@ def capture(args, *, cwd, env, timeout, stdin_bytes=None, stdout_limit=MAX_STDOU
     if (stdin_bytes is not None and (not isinstance(stdin_bytes, bytes) or
                                      not 0 < len(stdin_bytes) <= 16_384)):
         raise CaptureLimitError("Subprocess input outside capture limit")
-    if type(stdout_limit) is not int or not 0 < stdout_limit <= MAX_STDOUT:
+    ceiling = MAX_STDOUT if stdout_sink is None else MAX_STREAM_STDOUT
+    if (stdout_sink is not None and not callable(stdout_sink)) or type(stdout_limit) is not int or not 0 < stdout_limit <= ceiling:
         raise CaptureLimitError("Subprocess output limit invalid")
     limits = {"stdout": stdout_limit, "stderr": MAX_STDERR}
+    counts = {"stdout": 0, "stderr": 0}
     input_offset = 0
     with subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.PIPE if stdin_bytes is not None else subprocess.DEVNULL,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -57,13 +61,17 @@ def capture(args, *, cwd, env, timeout, stdin_bytes=None, stdout_limit=MAX_STDOU
                                 selector.unregister(key.fileobj)
                                 proc.stdin.close()
                             continue
-                        chunk = os.read(key.fd, min(16384, limits[name] - len(buffers[name]) + 1))
+                        chunk = os.read(key.fd, min(16384, limits[name] - counts[name] + 1))
                         if not chunk:
                             selector.unregister(key.fileobj)
-                        elif len(buffers[name]) + len(chunk) > limits[name]:
+                        elif counts[name] + len(chunk) > limits[name]:
                             raise CaptureLimitError("Scanner output exceeded capture limit")
                         else:
-                            buffers[name].extend(chunk)
+                            counts[name] += len(chunk)
+                            if name == "stdout" and stdout_sink is not None:
+                                stdout_sink(chunk)
+                            else:
+                                buffers[name].extend(chunk)
                 code = proc.wait(timeout=max(0, timeout - (time.monotonic() - start)))
         except BaseException:
             try:
@@ -73,5 +81,5 @@ def capture(args, *, cwd, env, timeout, stdin_bytes=None, stdout_limit=MAX_STDOU
             proc.wait()
             raise
     metrics = {"elapsedMs": round((time.monotonic() - start) * 1000),
-               "stdoutBytes": len(buffers["stdout"]), "stderrBytes": len(buffers["stderr"])}
+               "stdoutBytes": counts["stdout"], "stderrBytes": counts["stderr"]}
     return bytes(buffers["stdout"]), bytes(buffers["stderr"]), code, metrics

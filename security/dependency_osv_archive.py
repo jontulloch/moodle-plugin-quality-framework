@@ -40,12 +40,14 @@ def freshness(value, now):
         raise EvidenceError("Missing, stale or future archive modification time") from None
 
 
-def inspect_archive(path, max_download=MAX_DOWNLOAD):
+def inspect_archive(path, max_download=MAX_DOWNLOAD, *, expected_sha256=None):
     """Validate flat advisory JSON members without extracting to disk."""
     if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= max_download:
         raise EvidenceError("Unsafe or oversized archive")
     with path.open("rb") as handle:
         digest = hashlib.file_digest(handle, "sha256").hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise EvidenceError("Required advisory archive fingerprint differs from manifest")
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
         if not 0 < len(entries) <= MAX_ENTRIES:

@@ -50,6 +50,13 @@ def response(raw, expected_status, max_body):
     headers, sep, body = raw.partition(b"\r\n\r\n")
     if not sep or len(headers) > MAX_HEADERS or len(body) > max_body:
         raise TransportError("Manifest HTTP response outside bounds")
+    return response_headers(headers, expected_status, len(body)), body
+
+
+def response_headers(headers, expected_status, body_length):
+    """Check header framing before accepting a bounded body of the specified length."""
+    if len(headers) > MAX_HEADERS:
+        raise TransportError("Manifest HTTP response outside bounds")
     lines = headers.split(b"\r\n")
     match = re.fullmatch(rb"HTTP/1\.[01] ([0-9]{3})(?: [\x20-\x7e]*)?", lines[0])
     if not match or int(match.group(1)) != expected_status:
@@ -67,12 +74,21 @@ def response(raw, expected_status, max_body):
     if "content-range" in fields or fields.get("content-encoding", ["identity"])[0].lower() != "identity":
         raise TransportError("Manifest HTTP response encoding unexpected")
     length = fields.get("content-length", [None])[0]
-    if length is not None and (not re.fullmatch(r"[0-9]{1,9}", length) or int(length) != len(body)
+    if length is not None and (not re.fullmatch(r"[0-9]{1,9}", length) or int(length) != body_length
                                or "transfer-encoding" in fields):
         raise TransportError("Manifest HTTP response length inconsistent")
     if fields.get("transfer-encoding", ["chunked"])[0].lower() != "chunked":
         raise TransportError("Manifest HTTP response encoding unexpected")
-    return fields, body
+    return fields
+
+
+def curl_args(max_body, seconds):
+    """Shared non-redirecting transport flags: disable URL globbing as well."""
+    return ["curl", "--disable", "--config", "-", "--silent", "--http1.1", "--globoff",
+            "--proto", "=https", "--noproxy", "*", "--connect-timeout", "5",
+            "--max-time", str(seconds), "--max-filesize", str(max_body), "--include",
+            "--header", "Accept-Encoding: identity",
+            "--user-agent", "moodle-plugin-quality-framework-manifest-transport"]
 
 
 def request(url, root, max_body, expected_status, token=None, *, capture_fn=capture):
@@ -92,11 +108,7 @@ def request(url, root, max_body, expected_status, token=None, *, capture_fn=capt
         config = 'url = "' + signed_storage_url(url) + '"\n'
     # Curl reads restricted config from stdin. No inherited proxy, token, curlrc,
     # redirect-following option or URL/authentication material on its command line.
-    args = ["curl", "--disable", "--config", "-", "--silent", "--http1.1",
-            "--proto", "=https", "--noproxy", "*", "--connect-timeout", "5",
-            "--max-time", "12", "--max-filesize", str(max_body), "--include",
-            "--header", "Accept-Encoding: identity",
-            "--user-agent", "moodle-plugin-quality-framework-manifest-transport"]
+    args = curl_args(max_body, 12)
     try:
         raw, _, code, _ = capture_fn(args, cwd=root, env={"PATH": os.defpath, "HOME": str(root)},
                                      timeout=15, stdin_bytes=config.encode("ascii"),
