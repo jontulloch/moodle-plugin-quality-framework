@@ -1,0 +1,50 @@
+name: GitHub Actions public advisory matching pilot
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_public_controls:
+        description: Confirm two fixed public GitHub tag metadata transfers and synthetic matching only
+        type: boolean
+        default: false
+        required: true
+permissions: {}
+concurrency:
+  group: github-actions-public-advisory-pilot
+  cancel-in-progress: false
+jobs:
+  controls:
+    if: >-
+      github.repository == 'jontulloch/moodle-plugin-quality-framework' &&
+      github.repository_id == '1483418602' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' &&
+      inputs.confirm_public_controls
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify public release tags and match reviewed action advisory sample
+        env:
+          ACTIONS_ADVISORY_PILOT_CONFIRMED: ${{ inputs.confirm_public_controls }}
+        run: python3 security/dependency_actions_advisory_pilot.py actions-advisory-evidence/result.json
+      - name: Publish readable control summary
+        if: always()
+        run: |
+          if test -f actions-advisory-evidence/actions-advisory-summary.md; then
+            cat actions-advisory-evidence/actions-advisory-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload structured sample evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-actions-public-advisory-pilot
+          path: |
+            actions-advisory-evidence/result.json
+            actions-advisory-evidence/actions-advisory-summary.md
+          retention-days: 7
+          if-no-files-found: error
