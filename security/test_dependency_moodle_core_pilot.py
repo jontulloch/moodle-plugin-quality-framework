@@ -35,17 +35,40 @@ class CorePilotTest(unittest.TestCase):
         with patch.object(pilot, "CONTROL_RELEASES", synthetic_catalog()):
             results = [pilot.assess(fixture(row["release"]), row["release"]) for row in pilot.CONTROL_RELEASES]
         self.assertTrue(pilot.controls_pass(results))
-        self.assertEqual([len(row["matchedAdvisories"]) for row in results], [3, 0, 4, 0, 4, 0])
+        self.assertEqual([len(row["matchedAdvisories"]) for row in results], [7, 4, 10, 6, 10, 6, 4, 0, 6, 0, 6, 0, 6, 0])
         self.assertEqual(results[0]["matchedAdvisories"][0]["severity"], "Serious")
-        self.assertEqual(results[1]["result"], "No match in sample")
+        self.assertEqual(results[-1]["result"], "No match in sample")
         self.assertTrue(all(row["metadataVerified"] and not row["deploymentVerified"] for row in results))
 
     def test_missing_branch_ranges_are_not_assessed(self):
         with patch.object(pilot, "CONTROL_RELEASES", synthetic_catalog()):
-            result = pilot.assess(fixture("4.5.13"), "4.5.13")
-            self.assertEqual(result["notAssessedAdvisoryIds"], ["MSA-26-0037"])
-            self.assertEqual(result["assessedAdvisories"], 3)
+            result = pilot.assess(fixture("4.5.17"), "4.5.17")
+            self.assertEqual(result["notAssessedAdvisoryIds"], ["MSA-26-0037", "MSA-26-0064", "MSA-26-0065"])
+            self.assertEqual(result["assessedAdvisories"], 7)
             self.assertEqual(result["matchedAdvisories"], [])
+
+    def test_historical_fix_does_not_imply_no_current_sample_matches(self):
+        with patch.object(pilot, "CONTROL_RELEASES", synthetic_catalog()):
+            result = pilot.assess(fixture("5.2.2"), "5.2.2")
+            self.assertEqual(len(result["matchedAdvisories"]), 6)
+            self.assertTrue(all(row["id"] >= "MSA-26-0063" for row in result["matchedAdvisories"]))
+
+    def test_catalogue_validation_fails_closed(self):
+        source = pilot.load_advisories()
+        for candidate in ([], source + [source[0]], [dict(source[0], source="https://unknown.invalid")],
+                          [dict(source[0], ranges={"5.3": source[0]["ranges"]["5.2"]})]):
+            with self.assertRaises(pilot.CorePilotError):
+                pilot.validate_advisories(candidate)
+
+    def test_invalid_catalogue_prevents_transfer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "result.json"
+            catalogue = Path(directory) / "sample.json"
+            catalogue.write_text("[]")
+            with patch.dict(os.environ, approved(), clear=True), patch("sys.argv", ["pilot", str(output)]), \
+                    patch.object(pilot, "CATALOG_PATH", catalogue), patch.object(pilot, "retrieve") as download:
+                self.assertEqual(pilot.main(), 1)
+                download.assert_not_called()
 
     def test_older_layout_has_fixed_root_metadata_path(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(
