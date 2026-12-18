@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_public_controls:
-        description: Confirm two fixed public Moodle metadata transfers and sample matching only
+        description: Confirm six fixed public Moodle metadata transfers and sample matching only
         type: boolean
         default: false
         required: true
