@@ -47,6 +47,9 @@ def classify(root, paths):
             ecosystem, kind, companions, status = "moodle", "version metadata candidate", [], "Review required"
         elif base == "thirdpartylibs.xml" or any(part.lower() in VENDOR for part in path.parts[:-1]):
             ecosystem, kind, companions, status = "unknown", "bundled dependency indicator", [], "Review required"
+        elif (path.suffix == ".js" and len(path.parts) >= 3
+              and any(path.parts[i:i+2] == ("amd", "src") for i in range(len(path.parts) - 2))):
+            ecosystem, kind, companions, status = "moodle", "javascript module candidate", [], "Review required"
         elif len(path.parts) == 3 and path.parts[:2] == (".github", "workflows") and path.suffix in (".yml", ".yaml"):
             ecosystem, kind, companions, status = "ci", "workflow candidate", [], "Review required"
         else:

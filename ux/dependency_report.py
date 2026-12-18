@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 from dynamic_report import table
@@ -14,6 +15,14 @@ from dependency_inventory_validate import validate, MAX_ARTIFACT_BYTES
 from dependency_packages import parse_json
 
 ASSURANCE = "Review required; consistency only, dependency coverage and security unverified"
+REFERENCE_GROUPS = {
+    "Moodle platform and compatibility declarations": {"moodle-core", "moodle-compatibility", "moodle-plugin"},
+    "Moodle and other JavaScript module references": {"moodle-js-module", "javascript-module"},
+    "CI package declarations": {"ci-npm-package", "ci-composer-package"},
+    "GitHub Action and local workflow references": {"github-action", "local-workflow"},
+    "CI container image references": {"container-image"},
+    "Bundled library metadata": {"bundled-library"},
+}
 METRICS = {
     "fileIndicators": "Discovered dependency-related files",
     "packageObservations": "Package observations",
@@ -45,6 +54,7 @@ def render(root, checkout, identity):
     folder = root / "dependency-inventory"
     consistency = "Not verified"
     coverage = {}
+    reference_counts = {}
     reason = "Inventory or validation evidence unavailable. Repeat the complete CI run."
     try:
         if folder.is_symlink():
@@ -72,6 +82,7 @@ def render(root, checkout, identity):
                         == json.dumps(recomputed, sort_keys=True)):
                     consistency = "Pass"
                     coverage = recomputed
+                    reference_counts = Counter(row['kind'] for row in inventory['references'])
                     reason = "Inventory agrees with the supported parsers and current checkout; shared parser blind spots remain."
     except (OSError, ValueError, TypeError, RecursionError, subprocess.SubprocessError):
         consistency = "Fail"
@@ -93,6 +104,16 @@ def render(root, checkout, identity):
               + table(("Coverage measure", "Count"), [(label, str(coverage[key]) if verified else "Not verified")
                                                       for key, label in METRICS.items()]))
     if verified:
+        grouped = [(label, str(sum(reference_counts[kind] for kind in kinds)), "Not assessed")
+                   for label, kinds in REFERENCE_GROUPS.items()]
+        known = set().union(*REFERENCE_GROUPS.values())
+        other = sum(count for kind, count in reference_counts.items() if kind not in known)
+        if other:
+            grouped.append(("Other reference observations", str(other), "Not assessed"))
+        detail += ("<h3>Dependency references outside package assessment</h3>"
+                   "<p>Literal candidates only. A declared range, commit or tag is not proof of the resolved version. "
+                   "Moodle module versions and conditionally selected CI dependencies require separate assessment.</p>"
+                   + table(("Reference type", "Observations", "Vulnerability assessment"), grouped))
         detail += ("<p><a href='dependency-inventory/inventory.json'>Dependency inventory JSON</a> · "
                    "<a href='dependency-inventory/validation.json'>Inventory validation JSON</a></p>")
     summary = ("Inventory consistency: " + consistency + ". Dependency assurance: Review required. "

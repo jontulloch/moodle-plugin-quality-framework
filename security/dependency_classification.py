@@ -63,6 +63,11 @@ def classify_observations(records, packages, extraction, references):
     for row in references:
         scope = {
             "moodle-core": "platform-requirement",
+            "moodle-compatibility": "platform-requirement",
+            "moodle-js-module": "platform-module",
+            "javascript-module": "unresolved-js-module",
+            "ci-npm-package": "ci-tooling",
+            "ci-composer-package": "ci-tooling",
             "moodle-plugin": "plugin-requirement",
             "bundled-library": "bundled-metadata",
             "github-action": "infrastructure",
