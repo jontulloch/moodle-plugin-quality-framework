@@ -1,0 +1,50 @@
+name: Fixed public Actions advisory refresh
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_public_refresh:
+        description: Confirm eight fixed public GitHub release and advisory metadata requests
+        type: boolean
+        default: false
+        required: true
+permissions: {}
+concurrency:
+  group: fixed-public-actions-advisory-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: >-
+      github.repository == 'jontulloch/moodle-plugin-quality-framework' &&
+      github.repository_id == '1483418602' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' &&
+      inputs.confirm_public_refresh
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Refresh fixed public release identities and reviewed advisory queries
+        env:
+          ACTIONS_REFRESH_CONFIRMED: ${{ inputs.confirm_public_refresh }}
+        run: python3 security/dependency_actions_refresh.py actions-refresh-evidence/result.json
+      - name: Publish readable refresh summary
+        if: always()
+        run: |
+          if test -f actions-refresh-evidence/actions-refresh-summary.md; then
+            cat actions-refresh-evidence/actions-refresh-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload structured refresh evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fixed-public-actions-advisory-refresh
+          path: |
+            actions-refresh-evidence/result.json
+            actions-refresh-evidence/actions-refresh-summary.md
+          retention-days: 7
+          if-no-files-found: error
