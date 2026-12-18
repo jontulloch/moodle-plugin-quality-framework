@@ -30,7 +30,13 @@ class DependencyReportTest(unittest.TestCase):
             checkout.mkdir()
             subprocess.run(["git", "init", "-q"], cwd=checkout, check=True)
             (checkout / "package.json").write_text('{"dependencies":{"example":"1.0"}}')
-            subprocess.run(["git", "add", "package.json"], cwd=checkout, check=True)
+            (checkout / "amd/src").mkdir(parents=True)
+            (checkout / "amd/src/view.js").write_text("import Dialog from 'core/dialog';")
+            (checkout / ".github/workflows").mkdir(parents=True)
+            (checkout / ".github/workflows/test.yml").write_text(
+                "steps:\n  - run: npm install fixture-tool@1.2.3\n")
+            subprocess.run(["git", "add", "package.json", "amd/src/view.js", ".github/workflows/test.yml"],
+                           cwd=checkout, check=True)
             subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                             "-c", "commit.gpgsign=false", "commit", "-qm", "Synthetic inventory"],
                            cwd=checkout, check=True)
@@ -58,6 +64,10 @@ class DependencyReportTest(unittest.TestCase):
             self.assertIn("Inventory consistency: Pass", summary)
             self.assertIn("Review required", detail)
             self.assertIn("Not comprehensively assessed", detail)
+            self.assertIn("Dependency references outside package assessment", detail)
+            self.assertIn("Moodle and other JavaScript module references", detail)
+            self.assertIn("CI package declarations", detail)
+            self.assertEqual(2, coverage["referenceObservations"])
             self.assertIn("Not assessed", detail)
             self.assertIn("href='dependency-inventory/inventory.json'", detail)
             for key, value in (("runAttempt", "2"), ("status", "Fail"), ("blockers", ["<script>secret</script>"]),
