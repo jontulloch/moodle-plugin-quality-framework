@@ -23,7 +23,7 @@ jobs:
       - name: Discover tracked dependency files (pilot)
         if: inputs.pilot_inventory && github.repository == 'jontulloch/moodle-plugin-quality-framework'
         run: |
-          python3 -m unittest discover -s security -p 'test_dependency_inventory.py'
+          python3 -m unittest discover -s security -p 'test_dependency*.py'
           python3 security/dependency_inventory.py . dependency-inventory/inventory.json
       - name: Validate dependency inventory (pilot)
         if: always() && inputs.pilot_inventory && github.repository == 'jontulloch/moodle-plugin-quality-framework'
