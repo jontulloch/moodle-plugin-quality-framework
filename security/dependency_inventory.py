@@ -71,25 +71,32 @@ def classify(root, paths):
     return records
 
 
+def discover(root, identity):
+    """Shared inventory generation for CI and isolated synthetic checkout tests."""
+    result = {"schemaVersion": 4, "scope": "tracked checkout discovery and supported package extraction",
+              **identity,
+              "status": "Review required", "records": [], "packages": [], "extraction": [], "references": [], "referenceExtraction": [], "classificationSummary": {}}
+    try:
+        result["records"] = classify(root.resolve(), tracked(root))
+        result["status"] = "Discovery complete"
+        result["packages"], result["extraction"] = collect_packages(root.resolve(), result["records"], MAX_BYTES)
+        result["references"], result["referenceExtraction"] = collect_references(root.resolve(), result["records"], MAX_BYTES)
+        result["classificationSummary"] = classify_observations(result["records"], result["packages"], result["extraction"], result["references"])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        result["status"] = "Review required"
+        result["reason"] = "Discovery failed or exceeded limits"
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    result = {"schemaVersion": 4, "scope": "tracked checkout discovery and supported package extraction",
-              "testedRevision": os.getenv("GITHUB_SHA", ""),
-              "runId": os.getenv("GITHUB_RUN_ID", ""),
-              "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""),
-              "status": "Review required", "records": [], "packages": [], "extraction": [], "references": [], "referenceExtraction": [], "classificationSummary": {}}
-    try:
-        result["records"] = classify(args.root.resolve(), tracked(args.root))
-        result["status"] = "Discovery complete"
-        result["packages"], result["extraction"] = collect_packages(args.root.resolve(), result["records"], MAX_BYTES)
-        result["references"], result["referenceExtraction"] = collect_references(args.root.resolve(), result["records"], MAX_BYTES)
-        result["classificationSummary"] = classify_observations(result["records"], result["packages"], result["extraction"], result["references"])
-    except (OSError, ValueError, subprocess.SubprocessError):
-        result["status"] = "Review required"
-        result["reason"] = "Discovery failed or exceeded limits"
+    identity = {"testedRevision": os.getenv("GITHUB_SHA", ""),
+                "runId": os.getenv("GITHUB_RUN_ID", ""),
+                "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", "")}
+    result = discover(args.root, identity)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("Dependency discovery:", result["status"], "-", len(result["records"]), "file indicators")

@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import dependency_osv_live_scan as scan
+import dependency_osv_inventory_pilot as inventory_pilot_module
 from dependency_osv_controls import EvidenceError
 from dependency_osv_archive import BASE
 from dependency_osv_manifest_gate import fixture_plan, plan_with_fixture_wrapper, write_fixture_wrapper
@@ -158,6 +159,12 @@ class TestLiveScan(unittest.TestCase):
             self.assertFalse(json.loads(output.read_text())["scannerExecutionVerified"])
 
     def test_mock_live_transfer_stage_controls_and_cleanup(self):
+        self._mock_live_transfer_stage_controls_and_cleanup(False)
+
+    def test_mock_live_transfer_and_tracked_inventory_pilot(self):
+        self._mock_live_transfer_stage_controls_and_cleanup(True)
+
+    def _mock_live_transfer_stage_controls_and_cleanup(self, inventory_pilot):
         # Live-shaped synthetic archive and HTTP responses only. No network, actual scanner or token.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -183,16 +190,30 @@ class TestLiveScan(unittest.TestCase):
                     return b"", b"", 0, {}
                 return raw, b"", 0, {}
             private_paths = []
-            def fake_isolated(binary, private, expected_run):
+            real_capture = inventory_pilot_module.capture
+            def fake_inventory_capture(command, **kwargs):
+                if command[0] == "/usr/bin/git":
+                    return real_capture(command, **kwargs)
+                affected = json.loads(scanner_response(0, True)[0])["results"][0]["packages"]
+                fixed = json.loads(scanner_response(1, False)[0])["results"][0]["packages"]
+                return json.dumps({"results": [{"packages": affected + fixed}]}).encode(), b"", 1, {
+                    "stdoutBytes": 200, "stderrBytes": 0, "elapsedMs": 12}
+            def fake_isolated(binary, private, expected_run, **kwargs):
                 private_paths.append(private)
                 self.assertNotIn(scan.TOKEN_ENV, os.environ)
                 with patch.object(scan, "verify_network_isolation"), \
                         patch.object(scan, "capture", side_effect=[scanner_response(0, True),
-                                                                  scanner_response(1, False)]):
-                    return scan.isolated_controls(binary, private, expected_run, "net:[123]")
+                                                                  scanner_response(1, False)]), \
+                        patch.object(inventory_pilot_module, "capture", side_effect=fake_inventory_capture):
+                    return scan.isolated_controls(binary, private, expected_run, "net:[123]", **kwargs)
             output = root / "scan.json"
             env = dict(dispatch(), **{scan.EXPECTED_RUN_ENV: "101", scan.TOKEN_ENV: TOKEN})
-            with patch.dict(os.environ, env, clear=True), patch("sys.argv", ["scan", "/scanner", str(output)]), \
+            argv = ["scan", "/scanner", str(output)]
+            if inventory_pilot:
+                env["GITHUB_WORKFLOW_REF"] = scan.REPOSITORY + "/" + scan.INVENTORY_WORKFLOW_PATH + "@refs/heads/main"
+                env[scan.INVENTORY_CONFIRM_ENV] = "true"
+                argv.append("--inventory-pilot")
+            with patch.dict(os.environ, env, clear=True), patch("sys.argv", argv), \
                     patch.object(scan, "public_approved_plan", return_value=plan), patch.object(scan, "verify_binary"), \
                     patch.object(scan, "download_manifest", side_effect=lambda *a, **k:
                                  download_manifest(*a, **k, capture_fn=fake_transport)), \
@@ -210,6 +231,13 @@ class TestLiveScan(unittest.TestCase):
             self.assertTrue(evidence["temporaryFilesCleaned"])
             self.assertEqual(evidence["verifiedArtifactPayloadBytes"], plan["plannedArtifactBytes"])
             self.assertNotIn(TOKEN, output.read_text())
+            if inventory_pilot:
+                self.assertTrue(evidence["inventoryPilotControlsPassed"])
+                self.assertEqual(evidence["inventoryPilot"]["coverage"]["eligibleLockedObservations"], 2)
+                self.assertIn("Overall dependency assurance", (root / "inventory-summary.md").read_text())
+            else:
+                self.assertNotIn("inventoryPilot", evidence)
+                self.assertFalse((root / "inventory-summary.md").exists())
 
     def test_exact_approved_metadata_never_searches_or_substitutes(self):
         now = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)

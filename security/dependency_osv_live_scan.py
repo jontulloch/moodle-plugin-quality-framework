@@ -22,13 +22,19 @@ from dependency_osv_manifest_transport import TOKEN_ENV, TOKEN_FORMAT, Transport
 from dependency_osv_selected_archives import ArchiveError, retrieve_selected
 from dependency_osv_selected_offline import StageError, stage_verified, verify_staged
 from dependency_packages import parse_json
+from dependency_osv_inventory_pilot import (InventoryPilotError, run_fixture_pilot,
+                                            validate_fixture_result, render_summary)
 
 WORKFLOW_PATH = ".github/workflows/central-osv-live-scan.yml"
 CONFIRM_ENV = "CENTRAL_OSV_SCAN_CONFIRMED"
+INVENTORY_WORKFLOW_PATH = ".github/workflows/central-osv-live-inventory-pilot.yml"
+INVENTORY_CONFIRM_ENV = "CENTRAL_OSV_INVENTORY_CONFIRMED"
 PUBLIC_SPEC = tuple(spec for spec in SPECS if spec[0] == "Packagist")
 CHILD_STAGES = ("initial-isolation", "approved-plan", "initial-stage", "scanner-digest",
                 "pre-control-isolation", "pre-control-stage", "scan-control",
-                "post-control-stage", "post-control-isolation", "post-control-digest")
+                "post-control-stage", "post-control-isolation", "post-control-digest",
+                "pre-inventory-isolation", "pre-inventory-stage", "inventory-pilot",
+                "post-inventory-stage", "post-inventory-isolation")
 
 
 class ScanError(ValueError):
@@ -39,13 +45,15 @@ def clock():
     return datetime.now(timezone.utc)
 
 
-def approved_run(env):
+def approved_run(env, *, inventory_pilot=False):
+    workflow = INVENTORY_WORKFLOW_PATH if inventory_pilot else WORKFLOW_PATH
+    confirmation = INVENTORY_CONFIRM_ENV if inventory_pilot else CONFIRM_ENV
     expected = {
         "GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": REPOSITORY,
         "GITHUB_REPOSITORY_ID": str(REPOSITORY_ID), "GITHUB_REF": "refs/heads/main",
         "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ATTEMPT": "1",
-        "GITHUB_WORKFLOW_REF": REPOSITORY + "/" + WORKFLOW_PATH + "@refs/heads/main",
-        CONFIRM_ENV: "true",
+        "GITHUB_WORKFLOW_REF": REPOSITORY + "/" + workflow + "@refs/heads/main",
+        confirmation: "true",
     }
     run = env.get(EXPECTED_RUN_ENV, "")
     if (any(env.get(k) != v for k, v in expected.items())
@@ -84,7 +92,8 @@ def run_control(binary, db, index):
                 "otherFindingsPossible": True, "exitCode": code, **metrics}
 
 
-def isolated_controls(binary, root, expected_run, parent_namespace, *, mark=lambda stage: None):
+def isolated_controls(binary, root, expected_run, parent_namespace, *,
+                      mark=lambda stage: None, inventory_pilot=False):
     """Reverify live provenance and OS isolation before and after every fixed control."""
     mark("initial-isolation")
     verify_network_isolation(parent_namespace)
@@ -112,11 +121,31 @@ def isolated_controls(binary, root, expected_run, parent_namespace, *, mark=lamb
         verify_network_isolation(parent_namespace)
         mark("post-control-digest")
         verify_binary(binary)
-    return {"controls": results, "stage": initial, "networkIsolationVerified": True,
-            "scannerDigestVerified": True}
+    evidence = {"controls": results, "stage": initial, "networkIsolationVerified": True,
+                "scannerDigestVerified": True}
+    if inventory_pilot:
+        if any(control["status"] != "Pass" for control in results):
+            raise ScanError("Public controls did not pass; inventory scan withheld")
+        mark("pre-inventory-isolation")
+        verify_network_isolation(parent_namespace)
+        mark("pre-inventory-stage")
+        if verify_staged(db, manifest, plan, clock(), kind="live") != initial:
+            raise ScanError("Live stage changed before inventory scan")
+        verify_binary(binary)
+        mark("inventory-pilot")
+        pilot = run_fixture_pilot(binary, db, os.getenv("GITHUB_RUN_ID", ""))
+        validate_fixture_result(pilot)
+        mark("post-inventory-stage")
+        if verify_staged(db, manifest, plan, clock(), kind="live") != initial:
+            raise ScanError("Live stage changed during inventory scan")
+        verify_binary(binary)
+        mark("post-inventory-isolation")
+        verify_network_isolation(parent_namespace)
+        evidence["inventoryPilot"] = pilot
+    return evidence
 
 
-def launch_isolated(binary, root, expected_run):
+def launch_isolated(binary, root, expected_run, *, inventory_pilot=False):
     """Only trusted system setup utilities run with privilege; Python runs unprivileged."""
     uid, gid = os.getuid(), os.getgid()
     parent = os.readlink("/proc/self/ns/net")
@@ -128,8 +157,18 @@ def launch_isolated(binary, root, expected_run):
                "--bounding-set=-all", "--no-new-privs", "--", "/usr/bin/env", "-i",
                "PATH=/usr/bin:/bin", "/usr/bin/python3", str(Path(__file__).resolve()),
                str(binary), str(root), "--isolated", expected_run, parent]
+    if inventory_pilot:
+        run_id = os.getenv("GITHUB_RUN_ID", "")
+        if not re.fullmatch(r"[1-9][0-9]{0,19}", run_id):
+            raise ScanError("Invalid pilot run identity")
+        # Explicit allowlisted, non-secret CI identity and Git configuration only.
+        command.insert(command.index("/usr/bin/python3"), "GITHUB_RUN_ID=" + run_id)
+        command.insert(command.index("/usr/bin/python3"), "GIT_CONFIG_NOSYSTEM=1")
+        command.insert(command.index("/usr/bin/python3"), "GIT_CONFIG_GLOBAL=/dev/null")
+        command.append("--inventory-pilot")
     raw, _, code, _ = capture(command, cwd=root, env={"PATH": "/usr/bin:/bin"},
-                              timeout=180, stdout_limit=16384)
+                              timeout=300 if inventory_pilot else 180,
+                              stdout_limit=65536 if inventory_pilot else 16384)
     if code != 0:
         # Accept only an enumerated child's failure stage, never its raw output.
         try:
@@ -170,13 +209,15 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--isolated", nargs=2, metavar=("PRODUCER", "PARENT_NAMESPACE"))
+    parser.add_argument("--inventory-pilot", action="store_true")
     args = parser.parse_args()
     if args.isolated:
         # Internal invocation only. This branch has no credential or network transfer path.
         active = ["initial-isolation"]
         try:
             print(json.dumps(isolated_controls(args.binary, args.output, *args.isolated,
-                                               mark=lambda stage: active.__setitem__(0, stage))))
+                                               mark=lambda stage: active.__setitem__(0, stage),
+                                               inventory_pilot=args.inventory_pilot)))
             return 0
         except (OSError, ValueError, TypeError, KeyError, RuntimeError, RecursionError,
                 subprocess.SubprocessError):
@@ -195,8 +236,10 @@ def main():
                 "temporaryFilesCleaned": False, "controls": [],
                 "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
                 "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", "")}
+    if args.inventory_pilot:
+        evidence["scope"] = "Fixed public controls and synthetic tracked inventory only; no project assessment"
     try:
-        expected_run = approved_run(os.environ)
+        expected_run = approved_run(os.environ, inventory_pilot=args.inventory_pilot)
         evidence["approvedDispatchVerified"] = True
         evidence["approvedProducerRunId"] = expected_run
         if not isinstance(token, str) or not TOKEN_FORMAT.fullmatch(token):
@@ -209,6 +252,8 @@ def main():
         plan = approved_plan(public_approved_plan(list(REQUIRED), expected_run, clock()), expected_run, clock())
         evidence["approvedProducerMatched"] = True
         evidence["producer"] = plan["producer"]
+        if args.inventory_pilot:
+            evidence["snapshotPublishedAt"] = plan["runCompletedAt"]
         with tempfile.TemporaryDirectory(prefix="osv-live-packagist-scan-") as directory:
             root = Path(directory)
             receive, db = root / "receive", root / "db"
@@ -232,21 +277,30 @@ def main():
             evidence["liveDatabaseVerified"] = True
             (root / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
             evidence["activeStage"] = "isolated-scan"
-            result = launch_isolated(binary, root, expected_run)
+            result = (launch_isolated(binary, root, expected_run, inventory_pilot=True)
+                      if args.inventory_pilot else launch_isolated(binary, root, expected_run))
             evidence["activeStage"] = "post-scan-verification"
             if verify_staged(db, manifest, plan, clock(), kind="live") != staged:
                 raise ScanError("Live stage changed after isolated scan")
             verify_binary(binary)
             evidence["controls"] = validate_child(result, staged)
+            if args.inventory_pilot:
+                pilot = result.get("inventoryPilot")
+                pilot_passed = validate_fixture_result(pilot)
+                evidence["inventoryPilot"] = pilot
+                evidence["inventoryPilotControlsPassed"] = pilot_passed
             evidence["networkIsolationVerified"] = True
             evidence["scannerDigestVerified"] = True
             evidence["scannerExecutionVerified"] = True
             evidence["activeStage"] = "cleanup"
         evidence["temporaryFilesCleaned"] = True
         evidence["activeStage"] = "completed"
-        evidence["status"] = "Pass" if all(c["status"] == "Pass" for c in evidence["controls"]) else "Fail"
+        passed = all(c["status"] == "Pass" for c in evidence["controls"])
+        if args.inventory_pilot:
+            passed = passed and evidence["inventoryPilotControlsPassed"]
+        evidence["status"] = "Pass" if passed else "Fail"
     except (ScanError, PlanError, SmokeError, GateError, ManifestError, TransportError,
-            ArchiveError, StageError, EvidenceError, IsolationError, CaptureLimitError) as error:
+            ArchiveError, StageError, EvidenceError, IsolationError, CaptureLimitError, InventoryPilotError) as error:
         # These exception classes carry fixed, non-secret diagnostics only.
         evidence["reason"] = str(error)
     except (OSError, ValueError, TypeError, KeyError, RuntimeError, RecursionError,
@@ -255,6 +309,10 @@ def main():
     evidence["completedAt"] = clock().isoformat()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+    if args.inventory_pilot:
+        summary = render_summary(evidence)
+        args.output.with_name("inventory-summary.md").write_text(summary, encoding="utf-8")
+        print(summary)
     print("Live isolated Packagist controls:", evidence["status"])
     if "reason" in evidence:
         print("Live scan stopped at", evidence["activeStage"], "-", evidence["reason"])
