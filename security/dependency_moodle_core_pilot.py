@@ -1,6 +1,6 @@
 """Opt-in Moodle core release matching against a small reviewed advisory sample.
 
-Only two immutable public release metadata files are accepted. This is not an
+Only six immutable public release metadata files are accepted. This is not an
 installation attestation, a comprehensive advisory feed, or a release gate.
 """
 import argparse
@@ -26,9 +26,50 @@ ADVISORY_SOURCE = "https://moodle.org/security/index.php?o=3&p=3"
 RAW_ROOT = "https://raw.githubusercontent.com/moodle/moodle/"
 CONTROL_RELEASES = [
     {
+        "release": "4.5.12",
+        "tag": "v4.5.12",
+        "revision": "b9315ff5cb42e11b40c972f3f7194ba8b0c0bbf8",
+        "metadataPath": "version.php",
+        "metadataSha256": "22ddf5dd4aa062e0f75808e50434225e88b85810bc00027683ec64f5caa36714",
+        "versionBuild": "2024100712.00",
+        "buildDate": "20260608",
+        "branch": "405"
+    },
+    {
+        "release": "4.5.13",
+        "tag": "v4.5.13",
+        "revision": "8cbae18a2898cfd8266ec91ac206e12004f0ff5f",
+        "metadataPath": "version.php",
+        "metadataSha256": "4e3d4da53211985d7dedd81e4511043c4dc0158fe6fccec5311ebf5526aa9be5",
+        "versionBuild": "2024100713.00",
+        "buildDate": "20260810",
+        "branch": "405"
+    },
+    {
+        "release": "5.1.5",
+        "tag": "v5.1.5",
+        "revision": "7637a7b6dac4d4148012d515a2f505b52c6bc248",
+        "metadataPath": "public/version.php",
+        "metadataSha256": "628e9ca3c235f8824788c9b30ca6e40fb0af7c026f0329141020ad57795522c0",
+        "versionBuild": "2025100605.00",
+        "buildDate": "20260608",
+        "branch": "501"
+    },
+    {
+        "release": "5.1.6",
+        "tag": "v5.1.6",
+        "revision": "17513f6614237b530de7903fe32117fa026384c2",
+        "metadataPath": "public/version.php",
+        "metadataSha256": "7d554fe75283e0b7b2f62f0b06425c37467342c8416672882734549a776c0c01",
+        "versionBuild": "2025100606.00",
+        "buildDate": "20260810",
+        "branch": "501"
+    },
+    {
         "release": "5.2.1",
         "tag": "v5.2.1",
         "revision": "63e16b757ca8fee05b672a27c23ee27cc8f9fabb",
+        "metadataPath": "public/version.php",
         "metadataSha256": "d55a33a540b975e0d56af5d3809e013536af767acbd11ff740cfd4bbdec02ce4",
         "versionBuild": "2026042001.00",
         "buildDate": "20260608",
@@ -38,22 +79,112 @@ CONTROL_RELEASES = [
         "release": "5.2.2",
         "tag": "v5.2.2",
         "revision": "acfa383c13dd46c83ca82894a8e95fac273fda33",
+        "metadataPath": "public/version.php",
         "metadataSha256": "c34107451caf70e78c56894cede310f63e7fa3d57a3a2283eb8949945a80c324",
         "versionBuild": "2026042002.00",
         "buildDate": "20260810",
         "branch": "502"
     }
 ]
-# Only the 5.2 release line is represented; no inference for other branches.
+# Only explicitly reviewed ranges on the three selected release lines are represented.
 # Official Moodle Severity/Risk labels, not inferred CVSS ratings.
-ADVISORIES = (
-    {"id": "MSA-26-0032", "aliases": ["CVE-2026-102579"], "severity": "Serious",
-     "firstAffected": "5.2.0", "lastAffected": "5.2.1", "fixed": "5.2.2",
-     "source": "https://moodle.org/mod/forum/discuss.php?d=482497"},
-    {"id": "MSA-26-0033", "aliases": ["CVE-2026-102580"], "severity": "Minor",
-     "firstAffected": "5.2.0", "lastAffected": "5.2.1", "fixed": "5.2.2",
-     "source": "https://moodle.org/mod/forum/discuss.php?d=482498"},
-)
+ADVISORIES = [
+    {
+        "id": "MSA-26-0032",
+        "aliases": [
+            "CVE-2026-102579"
+        ],
+        "severity": "Serious",
+        "source": "https://moodle.org/mod/forum/discuss.php?d=482497",
+        "ranges": {
+            "4.5": {
+                "firstAffected": "4.5.0",
+                "lastAffected": "4.5.12",
+                "fixed": "4.5.13"
+            },
+            "5.1": {
+                "firstAffected": "5.1.0",
+                "lastAffected": "5.1.5",
+                "fixed": "5.1.6"
+            },
+            "5.2": {
+                "firstAffected": "5.2.0",
+                "lastAffected": "5.2.1",
+                "fixed": "5.2.2"
+            }
+        }
+    },
+    {
+        "id": "MSA-26-0033",
+        "aliases": [
+            "CVE-2026-102580"
+        ],
+        "severity": "Minor",
+        "source": "https://moodle.org/mod/forum/discuss.php?d=482498",
+        "ranges": {
+            "4.5": {
+                "firstAffected": "4.5.0",
+                "lastAffected": "4.5.12",
+                "fixed": "4.5.13"
+            },
+            "5.1": {
+                "firstAffected": "5.1.0",
+                "lastAffected": "5.1.5",
+                "fixed": "5.1.6"
+            },
+            "5.2": {
+                "firstAffected": "5.2.0",
+                "lastAffected": "5.2.1",
+                "fixed": "5.2.2"
+            }
+        }
+    },
+    {
+        "id": "MSA-26-0034",
+        "aliases": [
+            "CVE-2026-102581"
+        ],
+        "severity": "Minor",
+        "source": "https://moodle.org/security/index.php?o=3&p=3",
+        "ranges": {
+            "4.5": {
+                "firstAffected": "4.5.0",
+                "lastAffected": "4.5.12",
+                "fixed": "4.5.13"
+            },
+            "5.1": {
+                "firstAffected": "5.1.0",
+                "lastAffected": "5.1.5",
+                "fixed": "5.1.6"
+            },
+            "5.2": {
+                "firstAffected": "5.2.0",
+                "lastAffected": "5.2.1",
+                "fixed": "5.2.2"
+            }
+        }
+    },
+    {
+        "id": "MSA-26-0037",
+        "aliases": [
+            "CVE-2026-102584"
+        ],
+        "severity": "Minor",
+        "source": "https://moodle.org/security/index.php?o=3&p=3",
+        "ranges": {
+            "5.1": {
+                "firstAffected": "5.1.0",
+                "lastAffected": "5.1.5",
+                "fixed": "5.1.6"
+            },
+            "5.2": {
+                "firstAffected": "5.2.0",
+                "lastAffected": "5.2.1",
+                "fixed": "5.2.2"
+            }
+        }
+    }
+]
 ASSESSMENT = "Review required; sample only, not a complete Moodle security assessment"
 
 
@@ -132,26 +263,35 @@ def assess(raw, release):
         raise CorePilotError("Core release metadata digest or identity mismatch")
     candidate = release_parts(observed["release"])
     findings = []
+    unassessed = []
+    branch = ".".join(str(part) for part in candidate[:2])
     for advisory in ADVISORIES:
-        first, last, fix = (release_parts(advisory[key]) for key in ("firstAffected", "lastAffected", "fixed"))
-        if (first[:2] != (5, 2) or first[:2] != last[:2] or last[:2] != fix[:2]
+        # A missing branch range means not assessed, not "unaffected".
+        selected = advisory["ranges"].get(branch)
+        if selected is None:
+            unassessed.append(advisory["id"])
+            continue
+        first, last, fix = (release_parts(selected[key]) for key in ("firstAffected", "lastAffected", "fixed"))
+        if (first[:2] != candidate[:2] or first[:2] != last[:2] or last[:2] != fix[:2]
                 or not first <= last < fix):
             raise CorePilotError("Advisory sample range inconsistent")
-        if candidate[:2] == first[:2] and first <= candidate <= last:
-            findings.append(dict(advisory))
+        if first <= candidate <= last:
+            findings.append({"id": advisory["id"], "aliases": advisory["aliases"],
+                             "severity": advisory["severity"], "source": advisory["source"], **selected})
     return {"release": observed["release"], "coreBuild": observed["versionBuild"],
             "buildDate": observed["buildDate"], "branch": observed["branch"],
             "tag": expected["tag"], "upstreamRevision": expected["revision"],
-            "metadataSha256": expected["metadataSha256"], "metadataVerified": True,
+            "metadataSha256": expected["metadataSha256"], "metadataPath": expected["metadataPath"], "metadataVerified": True,
             "deploymentVerified": False, "scope": "Official public release control",
-            "sampleAdvisories": len(ADVISORIES), "matchedAdvisories": findings,
+            "sampleAdvisories": len(ADVISORIES), "assessedAdvisories": len(ADVISORIES) - len(unassessed),
+            "matchedAdvisories": findings, "notAssessedAdvisoryIds": unassessed,
             "result": "Advisories matched in sample" if findings else "No match in sample"}
 
 
 def retrieve(release, root):
-    """Two fixed public, immutable metadata URLs; no inherited credentials or redirects."""
+    """Six fixed public, immutable metadata URLs; no inherited credentials or redirects."""
     expected = control_record(release)
-    url = RAW_ROOT + expected["revision"] + "/public/version.php"
+    url = RAW_ROOT + expected["revision"] + "/" + expected["metadataPath"]
     raw, _, code, metrics = capture(
         ["curl", "--disable", "--fail", "--silent", "--proto", "=https",
          "--noproxy", "*", "--connect-timeout", "5", "--max-time", "15",
@@ -176,26 +316,36 @@ def run_controls():
 
 
 def controls_pass(results):
-    # Control expectations independent of observed matching counts.
-    return (len(results) == 2 and results[0]["release"] == "5.2.1"
-            and [row["id"] for row in results[0]["matchedAdvisories"]] == ["MSA-26-0032", "MSA-26-0033"]
-            and results[1]["release"] == "5.2.2" and not results[1]["matchedAdvisories"])
+    # Explicit expectations independent of the matching algorithm.
+    expected = {
+        "4.5.12": (["MSA-26-0032", "MSA-26-0033", "MSA-26-0034"], ["MSA-26-0037"]),
+        "4.5.13": ([], ["MSA-26-0037"]),
+        "5.1.5": (["MSA-26-0032", "MSA-26-0033", "MSA-26-0034", "MSA-26-0037"], []),
+        "5.1.6": ([], []),
+        "5.2.1": (["MSA-26-0032", "MSA-26-0033", "MSA-26-0034", "MSA-26-0037"], []),
+        "5.2.2": ([], []),
+    }
+    if len(results) != len(expected) or {row["release"] for row in results} != set(expected):
+        return False
+    return all(([item["id"] for item in row["matchedAdvisories"]], row["notAssessedAdvisoryIds"])
+               == expected[row["release"]] for row in results)
 
 
 def render(evidence):
     lines = ["# Moodle core advisory matching pilot", "",
              "**Control status:** " + evidence["status"],
              "**Overall assurance:** " + ASSESSMENT + ".", "",
-             "Only two approved upstream public Moodle release metadata files are read.",
+             "Only six approved upstream public Moodle release metadata files are read.",
              "No site, installed Moodle version, plugin dependencies or private data are assessed.",
-             "The reviewed sample covers only two historical advisories on the 5.2 release line.",
+             "The reviewed sample covers four historical advisories on the 4.5, 5.1 and 5.2 release lines.",
              "No match in this sample is not evidence of security.", "",
              "Release catalogue: " + RELEASE_SOURCE, "Advisory archive: " + ADVISORY_SOURCE,
              "Sample reviewed: " + REVIEWED_ON, ""]
     for result in evidence["controls"]:
         lines += ["- " + result["release"] + ": " + result["result"]
                   + " (" + str(len(result["matchedAdvisories"])) + " of "
-                  + str(result["sampleAdvisories"]) + " sample records)."]
+                  + str(result["assessedAdvisories"]) + " assessed sample records; "
+                  + str(len(result["notAssessedAdvisoryIds"])) + " not assessed)."]
     return "\n".join(lines) + "\n"
 
 
@@ -203,8 +353,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    evidence = {"schemaVersion": 1, "status": "Review required",
-                "scope": "Fixed public Moodle 5.2 release controls only",
+    evidence = {"schemaVersion": 2, "status": "Review required",
+                "scope": "Fixed public Moodle 4.5, 5.1 and 5.2 release controls only",
                 "assessment": ASSESSMENT, "completeAdvisoryCoverage": False,
                 "deploymentVerified": False, "sampleReviewedOn": REVIEWED_ON,
                 "releaseSource": RELEASE_SOURCE, "advisorySource": ADVISORY_SOURCE,
