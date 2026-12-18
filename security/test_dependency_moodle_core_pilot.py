@@ -14,7 +14,7 @@ def fixture(release):
     record = pilot.control_record(release)
     return ("<?php\n" + "$version = " + record["versionBuild"] + ";\n"
             + "$release = '" + release + " (Build: " + record["buildDate"] + ")';\n"
-            + "$branch = '502';\n$maturity = MATURITY_STABLE;\n").encode()
+            + "$branch = '" + record["branch"] + "';\n$maturity = MATURITY_STABLE;\n").encode()
 
 
 def synthetic_catalog():
@@ -35,10 +35,24 @@ class CorePilotTest(unittest.TestCase):
         with patch.object(pilot, "CONTROL_RELEASES", synthetic_catalog()):
             results = [pilot.assess(fixture(row["release"]), row["release"]) for row in pilot.CONTROL_RELEASES]
         self.assertTrue(pilot.controls_pass(results))
-        self.assertEqual([len(row["matchedAdvisories"]) for row in results], [2, 0])
+        self.assertEqual([len(row["matchedAdvisories"]) for row in results], [3, 0, 4, 0, 4, 0])
         self.assertEqual(results[0]["matchedAdvisories"][0]["severity"], "Serious")
         self.assertEqual(results[1]["result"], "No match in sample")
         self.assertTrue(all(row["metadataVerified"] and not row["deploymentVerified"] for row in results))
+
+    def test_missing_branch_ranges_are_not_assessed(self):
+        with patch.object(pilot, "CONTROL_RELEASES", synthetic_catalog()):
+            result = pilot.assess(fixture("4.5.13"), "4.5.13")
+            self.assertEqual(result["notAssessedAdvisoryIds"], ["MSA-26-0037"])
+            self.assertEqual(result["assessedAdvisories"], 3)
+            self.assertEqual(result["matchedAdvisories"], [])
+
+    def test_older_layout_has_fixed_root_metadata_path(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+                pilot, "capture", return_value=(fixture("4.5.12"), b"", 0, {})) as run:
+            pilot.retrieve("4.5.12", Path(directory))
+            self.assertEqual(run.call_args.args[0][-1], pilot.RAW_ROOT
+                             + pilot.control_record("4.5.12")["revision"] + "/version.php")
 
     def test_minimum_plugin_build_or_weekly_version_not_assessed(self):
         values = (b"<?php\n$plugin->requires = 2026042001;",
