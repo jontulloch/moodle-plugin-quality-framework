@@ -12,20 +12,23 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from dependency_control_capture import capture
-from dependency_network_isolation import verify_network_isolation
-from dependency_osv_controls import SPECS, DIGEST, SIZE, RELEASE, evaluate, verify_binary
-from dependency_osv_live_smoke import (REQUIRED, MAX_PAYLOAD, EXPECTED_RUN_ENV, approved_plan)
-from dependency_osv_metadata import REPOSITORY, REPOSITORY_ID, public_plan
-from dependency_osv_manifest_gate import verify_manifest_wrapper
-from dependency_osv_manifest_transport import TOKEN_ENV, TOKEN_FORMAT, download_manifest
-from dependency_osv_selected_archives import retrieve_selected
-from dependency_osv_selected_offline import stage_verified, verify_staged
+from dependency_control_capture import capture, CaptureLimitError
+from dependency_network_isolation import IsolationError, verify_network_isolation
+from dependency_osv_controls import SPECS, DIGEST, SIZE, RELEASE, EvidenceError, evaluate, verify_binary
+from dependency_osv_live_smoke import (REQUIRED, MAX_PAYLOAD, EXPECTED_RUN_ENV, SmokeError, approved_plan)
+from dependency_osv_metadata import REPOSITORY, REPOSITORY_ID, PlanError, public_approved_plan
+from dependency_osv_manifest_gate import GateError, ManifestError, verify_manifest_wrapper
+from dependency_osv_manifest_transport import TOKEN_ENV, TOKEN_FORMAT, TransportError, download_manifest
+from dependency_osv_selected_archives import ArchiveError, retrieve_selected
+from dependency_osv_selected_offline import StageError, stage_verified, verify_staged
 from dependency_packages import parse_json
 
 WORKFLOW_PATH = ".github/workflows/central-osv-live-scan.yml"
 CONFIRM_ENV = "CENTRAL_OSV_SCAN_CONFIRMED"
 PUBLIC_SPEC = tuple(spec for spec in SPECS if spec[0] == "Packagist")
+CHILD_STAGES = ("initial-isolation", "approved-plan", "initial-stage", "scanner-digest",
+                "pre-control-isolation", "pre-control-stage", "scan-control",
+                "post-control-stage", "post-control-isolation", "post-control-digest")
 
 
 class ScanError(ValueError):
@@ -81,23 +84,33 @@ def run_control(binary, db, index):
                 "otherFindingsPossible": True, "exitCode": code, **metrics}
 
 
-def isolated_controls(binary, root, expected_run, parent_namespace):
+def isolated_controls(binary, root, expected_run, parent_namespace, *, mark=lambda stage: None):
     """Reverify live provenance and OS isolation before and after every fixed control."""
+    mark("initial-isolation")
     verify_network_isolation(parent_namespace)
+    mark("approved-plan")
     plan = approved_plan(parse_json((root / "plan.json").read_text(encoding="utf-8")),
                          expected_run, clock())
     manifest, db = root / "receive" / "received-manifest.zip", root / "db"
+    mark("initial-stage")
     initial = verify_staged(db, manifest, plan, clock(), kind="live")
+    mark("scanner-digest")
     verify_binary(binary)
     results = []
     for index in (0, 1):
+        mark("pre-control-isolation")
         verify_network_isolation(parent_namespace)
+        mark("pre-control-stage")
         if verify_staged(db, manifest, plan, clock(), kind="live") != initial:
             raise ScanError("Live stage changed before scan")
+        mark("scan-control")
         results.append(run_control(binary, db, index))
+        mark("post-control-stage")
         if verify_staged(db, manifest, plan, clock(), kind="live") != initial:
             raise ScanError("Live stage changed during scan")
+        mark("post-control-isolation")
         verify_network_isolation(parent_namespace)
+        mark("post-control-digest")
         verify_binary(binary)
     return {"controls": results, "stage": initial, "networkIsolationVerified": True,
             "scannerDigestVerified": True}
@@ -118,7 +131,14 @@ def launch_isolated(binary, root, expected_run):
     raw, _, code, _ = capture(command, cwd=root, env={"PATH": "/usr/bin:/bin"},
                               timeout=180, stdout_limit=16384)
     if code != 0:
-        raise ScanError("Isolated live scanner unavailable or control evidence invalid")
+        # Accept only an enumerated child's failure stage, never its raw output.
+        try:
+            failure = parse_json(raw.decode("utf-8"))
+        except (ValueError, TypeError, RecursionError):
+            failure = {}
+        if set(failure) == {"childFailureStage"} and failure["childFailureStage"] in CHILD_STAGES:
+            raise ScanError("Isolated scanner stopped at " + failure["childFailureStage"])
+        raise ScanError("Isolated scanner setup or execution unavailable")
     return parse_json(raw.decode("utf-8"))
 
 
@@ -153,11 +173,14 @@ def main():
     args = parser.parse_args()
     if args.isolated:
         # Internal invocation only. This branch has no credential or network transfer path.
+        active = ["initial-isolation"]
         try:
-            print(json.dumps(isolated_controls(args.binary, args.output, *args.isolated)))
+            print(json.dumps(isolated_controls(args.binary, args.output, *args.isolated,
+                                               mark=lambda stage: active.__setitem__(0, stage))))
             return 0
         except (OSError, ValueError, TypeError, KeyError, RuntimeError, RecursionError,
                 subprocess.SubprocessError):
+            print(json.dumps({"childFailureStage": active[0]}))
             return 1
     token = os.environ.pop(TOKEN_ENV, None)
     evidence = {"schemaVersion": 1, "status": "Review required",
@@ -166,6 +189,7 @@ def main():
                 "maxArtifactPayloadBytes": MAX_PAYLOAD, "scannerVersion": RELEASE,
                 "scannerSha256": DIGEST, "scannerBytes": SIZE,
                 "approvedDispatchVerified": False, "approvedProducerMatched": False,
+                "initialScannerDigestVerified": False, "activeStage": "dispatch",
                 "liveDatabaseVerified": False, "networkIsolationVerified": False,
                 "scannerDigestVerified": False, "scannerExecutionVerified": False,
                 "temporaryFilesCleaned": False, "controls": [],
@@ -177,19 +201,26 @@ def main():
         evidence["approvedProducerRunId"] = expected_run
         if not isinstance(token, str) or not TOKEN_FORMAT.fullmatch(token):
             raise ScanError("Repository Actions read credential missing or invalid")
+        evidence["activeStage"] = "scanner-binary"
         verify_binary(args.binary)
         binary = args.binary.resolve()
-        plan = approved_plan(public_plan(list(REQUIRED), clock()), expected_run, clock())
+        evidence["initialScannerDigestVerified"] = True
+        evidence["activeStage"] = "approved-producer-metadata"
+        plan = approved_plan(public_approved_plan(list(REQUIRED), expected_run, clock()), expected_run, clock())
         evidence["approvedProducerMatched"] = True
         evidence["producer"] = plan["producer"]
         with tempfile.TemporaryDirectory(prefix="osv-live-packagist-scan-") as directory:
             root = Path(directory)
             receive, db = root / "receive", root / "db"
             receive.mkdir()
+            evidence["activeStage"] = "manifest-transfer"
             manifest = download_manifest(plan, token, receive, clock())
+            evidence["activeStage"] = "manifest-verification"
             verify_manifest_wrapper(manifest, plan, clock())
+            evidence["activeStage"] = "archive-transfer"
             retrieved = retrieve_selected(manifest, plan, token, receive, clock=clock)
             del token
+            evidence["activeStage"] = "live-stage-verification"
             staged = stage_verified(receive, db, manifest, plan, retrieved, clock(), kind="live")
             payload = plan["manifestArtifact"]["sizeBytes"] + retrieved["verifiedArchiveWrapperBytes"]
             if payload != plan["plannedArtifactBytes"]:
@@ -200,7 +231,9 @@ def main():
             evidence["manifestArtifactDigest"] = staged["manifestArtifactDigest"]
             evidence["liveDatabaseVerified"] = True
             (root / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+            evidence["activeStage"] = "isolated-scan"
             result = launch_isolated(binary, root, expected_run)
+            evidence["activeStage"] = "post-scan-verification"
             if verify_staged(db, manifest, plan, clock(), kind="live") != staged:
                 raise ScanError("Live stage changed after isolated scan")
             verify_binary(binary)
@@ -208,9 +241,13 @@ def main():
             evidence["networkIsolationVerified"] = True
             evidence["scannerDigestVerified"] = True
             evidence["scannerExecutionVerified"] = True
+            evidence["activeStage"] = "cleanup"
         evidence["temporaryFilesCleaned"] = True
+        evidence["activeStage"] = "completed"
         evidence["status"] = "Pass" if all(c["status"] == "Pass" for c in evidence["controls"]) else "Fail"
-    except ScanError as error:
+    except (ScanError, PlanError, SmokeError, GateError, ManifestError, TransportError,
+            ArchiveError, StageError, EvidenceError, IsolationError, CaptureLimitError) as error:
+        # These exception classes carry fixed, non-secret diagnostics only.
         evidence["reason"] = str(error)
     except (OSError, ValueError, TypeError, KeyError, RuntimeError, RecursionError,
             subprocess.SubprocessError):
@@ -220,7 +257,7 @@ def main():
     args.output.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print("Live isolated Packagist controls:", evidence["status"])
     if "reason" in evidence:
-        print("Live scan diagnostic:", evidence["reason"])
+        print("Live scan stopped at", evidence["activeStage"], "-", evidence["reason"])
     return 0 if evidence["status"] == "Pass" else 1
 
 

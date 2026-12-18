@@ -14,6 +14,8 @@ from dependency_osv_manifest_gate import fixture_plan, plan_with_fixture_wrapper
 from dependency_osv_manifest_transport import download_manifest, fixture_http
 from dependency_osv_selected_archives import retrieve_selected
 from dependency_osv_snapshot import artifact_name
+from dependency_osv_metadata import (fixture_metadata, public_approved_plan, get_metadata, PlanError,
+                                    WORKFLOW_FILE, ARTIFACT_QUERY, API)
 from test_dependency_live_smoke import TOKEN
 
 
@@ -147,7 +149,7 @@ class TestLiveScan(unittest.TestCase):
             with patch.dict(os.environ, dict(dispatch(), GITHUB_REF="refs/heads/feature",
                                               **{scan.TOKEN_ENV: TOKEN}), clear=True), \
                     patch("sys.argv", ["scan", "/scanner", str(output)]), \
-                    patch.object(scan, "public_plan") as resolve, \
+                    patch.object(scan, "public_approved_plan") as resolve, \
                     patch.object(scan, "launch_isolated") as launch:
                 self.assertEqual(scan.main(), 1)
                 resolve.assert_not_called()
@@ -191,7 +193,7 @@ class TestLiveScan(unittest.TestCase):
             output = root / "scan.json"
             env = dict(dispatch(), **{scan.EXPECTED_RUN_ENV: "101", scan.TOKEN_ENV: TOKEN})
             with patch.dict(os.environ, env, clear=True), patch("sys.argv", ["scan", "/scanner", str(output)]), \
-                    patch.object(scan, "public_plan", return_value=plan), patch.object(scan, "verify_binary"), \
+                    patch.object(scan, "public_approved_plan", return_value=plan), patch.object(scan, "verify_binary"), \
                     patch.object(scan, "download_manifest", side_effect=lambda *a, **k:
                                  download_manifest(*a, **k, capture_fn=fake_transport)), \
                     patch.object(scan, "retrieve_selected", side_effect=lambda *a, **k:
@@ -208,6 +210,70 @@ class TestLiveScan(unittest.TestCase):
             self.assertTrue(evidence["temporaryFilesCleaned"])
             self.assertEqual(evidence["verifiedArtifactPayloadBytes"], plan["plannedArtifactBytes"])
             self.assertNotIn(TOKEN, output.read_text())
+
+    def test_exact_approved_metadata_never_searches_or_substitutes(self):
+        now = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+        workflow, runs, artifacts = fixture_metadata(now)
+        complete = next(row for row in runs["workflow_runs"] if row["id"] == 101)
+        with patch("dependency_osv_metadata.get_metadata",
+                   side_effect=[workflow, complete, artifacts[101]]) as get:
+            plan = public_approved_plan(["Packagist"], "101", now)
+            self.assertEqual(plan["producer"]["runId"], "101")
+            self.assertEqual([call.args[0] for call in get.call_args_list],
+                             ["/actions/workflows/" + WORKFLOW_FILE, "/actions/runs/101",
+                              "/actions/runs/101/artifacts" + ARTIFACT_QUERY])
+        for invalid in (dict(complete, id=999), dict(complete, run_attempt=2),
+                        dict(complete, workflow_id=123), dict(complete, head_branch="feature"),
+                        dict(complete, created_at="2026-11-01T00:00:00+00:00")):
+            with self.subTest(invalid=invalid), patch("dependency_osv_metadata.get_metadata",
+                    side_effect=[workflow, invalid]) as get, self.assertRaises(PlanError):
+                public_approved_plan(["Packagist"], "101", now)
+            self.assertEqual(get.call_count, 2)
+        with patch("dependency_osv_metadata.get_metadata") as get, self.assertRaises(PlanError):
+            public_approved_plan(["Packagist"], "../101", now)
+        get.assert_not_called()
+
+    def test_public_metadata_failure_reports_only_safe_status(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                patch("dependency_osv_metadata.capture", return_value=(b"private body\n403", b"private error", 22, {})) as get:
+            with self.assertRaisesRegex(PlanError, r"^Public GitHub metadata request failed \(HTTP 403\)$"):
+                get_metadata("/actions/runs/101", Path(directory))
+            self.assertEqual(get.call_args.args[0][-1], API + "/actions/runs/101")
+            self.assertNotIn("Authorization", repr(get.call_args))
+            self.assertNotIn("--location", get.call_args.args[0])
+            get.reset_mock()
+            with self.assertRaises(PlanError):
+                get_metadata("/actions/runs/101?unexpected", Path(directory))
+            get.assert_not_called()
+
+    def test_main_reports_metadata_failure_without_transfer_or_scan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "evidence.json"
+            with patch.dict(os.environ, dict(dispatch(), **{scan.TOKEN_ENV: TOKEN}), clear=True), \
+                    patch("sys.argv", ["scan", "/scanner", str(output)]), patch.object(scan, "verify_binary"), \
+                    patch.object(scan, "public_approved_plan", side_effect=PlanError("Public GitHub metadata request failed (HTTP 403)")), \
+                    patch.object(scan, "download_manifest") as download, patch.object(scan, "launch_isolated") as launch:
+                self.assertEqual(scan.main(), 1)
+                download.assert_not_called()
+                launch.assert_not_called()
+            evidence = json.loads(output.read_text())
+            self.assertTrue(evidence["initialScannerDigestVerified"])
+            self.assertEqual(evidence["activeStage"], "approved-producer-metadata")
+            self.assertEqual(evidence["reason"], "Public GitHub metadata request failed (HTTP 403)")
+            self.assertFalse(evidence["approvedProducerMatched"])
+            self.assertFalse(evidence["scannerExecutionVerified"])
+
+    def test_child_diagnostic_only_accepts_enumerated_failure_stage(self):
+        payloads = ((b'{"childFailureStage":"initial-isolation"}', "Isolated scanner stopped at initial-isolation"),
+                    (b'{"childFailureStage":"private output"}', "Isolated scanner setup or execution unavailable"),
+                    (b'{"childFailureStage":"scan-control","extra":"private"}', "Isolated scanner setup or execution unavailable"))
+        for payload, message in payloads:
+            with patch.object(scan.os, "getuid", return_value=1001), \
+                    patch.object(scan.os, "getgid", return_value=1001), \
+                    patch.object(scan.os, "readlink", return_value="net:[123]"), \
+                    patch.object(scan, "capture", return_value=(payload, b"private stderr", 1, {})):
+                with self.assertRaisesRegex(scan.ScanError, "^" + message + "$"):
+                    scan.launch_isolated(Path("/scanner"), Path("/private"), "456")
 
 if __name__ == "__main__":
     unittest.main()
