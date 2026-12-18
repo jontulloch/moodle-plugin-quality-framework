@@ -1,0 +1,278 @@
+[
+  {
+    "id": "MSA-26-0032",
+    "aliases": [
+      "CVE-2026-102579"
+    ],
+    "severity": "Serious",
+    "source": "https://moodle.org/mod/forum/discuss.php?d=482497",
+    "ranges": {
+      "4.5": {
+        "firstAffected": "4.5.0",
+        "lastAffected": "4.5.12",
+        "fixed": "4.5.13"
+      },
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.5",
+        "fixed": "5.1.6"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.1",
+        "fixed": "5.2.2"
+      }
+    },
+    "publishedOn": "2026-09-09"
+  },
+  {
+    "id": "MSA-26-0033",
+    "aliases": [
+      "CVE-2026-102580"
+    ],
+    "severity": "Minor",
+    "source": "https://moodle.org/mod/forum/discuss.php?d=482498",
+    "ranges": {
+      "4.5": {
+        "firstAffected": "4.5.0",
+        "lastAffected": "4.5.12",
+        "fixed": "4.5.13"
+      },
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.5",
+        "fixed": "5.1.6"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.1",
+        "fixed": "5.2.2"
+      }
+    },
+    "publishedOn": "2026-09-09"
+  },
+  {
+    "id": "MSA-26-0034",
+    "aliases": [
+      "CVE-2026-102581"
+    ],
+    "severity": "Minor",
+    "source": "https://moodle.org/security/index.php?o=3&p=3",
+    "ranges": {
+      "4.5": {
+        "firstAffected": "4.5.0",
+        "lastAffected": "4.5.12",
+        "fixed": "4.5.13"
+      },
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.5",
+        "fixed": "5.1.6"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.1",
+        "fixed": "5.2.2"
+      }
+    },
+    "publishedOn": "2026-09-09"
+  },
+  {
+    "id": "MSA-26-0037",
+    "aliases": [
+      "CVE-2026-102584"
+    ],
+    "severity": "Minor",
+    "source": "https://moodle.org/security/index.php?o=3&p=3",
+    "ranges": {
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.5",
+        "fixed": "5.1.6"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.1",
+        "fixed": "5.2.2"
+      }
+    },
+    "publishedOn": "2026-09-09"
+  },
+  {
+    "id": "MSA-26-0063",
+    "aliases": [
+      "CVE-2026-149802"
+    ],
+    "severity": "Minor",
+    "source": "https://moodle.org/security/",
+    "publishedOn": "2026-12-15",
+    "ranges": {
+      "4.5": {
+        "firstAffected": "4.5.0",
+        "lastAffected": "4.5.16",
+        "fixed": "4.5.17"
+      },
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.9",
+        "fixed": "5.1.10"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.5",
+        "fixed": "5.2.6"
+      },
+      "5.3": {
+        "firstAffected": "5.3.0",
+        "lastAffected": "5.3.1",
+        "fixed": "5.3.2"
+      }
+    }
+  },
+  {
+    "id": "MSA-26-0064",
+    "aliases": [
+      "CVE-2026-149803"
+    ],
+    "severity": "Minor",
+    "source": "https://moodle.org/security/",
+    "publishedOn": "2026-12-15",
+    "ranges": {
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.9",
+        "fixed": "5.1.10"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.5",
+        "fixed": "5.2.6"
+      },
+      "5.3": {
+        "firstAffected": "5.3.0",
+        "lastAffected": "5.3.1",
+        "fixed": "5.3.2"
+      }
+    }
+  },
+  {
+    "id": "MSA-26-0065",
+    "aliases": [
+      "CVE-2026-149804"
+    ],
+    "severity": "Minor",
+    "source": "https://moodle.org/security/",
+    "publishedOn": "2026-12-15",
+    "ranges": {
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.9",
+        "fixed": "5.1.10"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.5",
+        "fixed": "5.2.6"
+      },
+      "5.3": {
+        "firstAffected": "5.3.0",
+        "lastAffected": "5.3.1",
+        "fixed": "5.3.2"
+      }
+    }
+  },
+  {
+    "id": "MSA-26-0066",
+    "aliases": [
+      "CVE-2026-149805"
+    ],
+    "severity": "Serious",
+    "source": "https://moodle.org/security/",
+    "publishedOn": "2026-12-15",
+    "ranges": {
+      "4.5": {
+        "firstAffected": "4.5.0",
+        "lastAffected": "4.5.16",
+        "fixed": "4.5.17"
+      },
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.9",
+        "fixed": "5.1.10"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.5",
+        "fixed": "5.2.6"
+      },
+      "5.3": {
+        "firstAffected": "5.3.0",
+        "lastAffected": "5.3.1",
+        "fixed": "5.3.2"
+      }
+    }
+  },
+  {
+    "id": "MSA-26-0067",
+    "aliases": [
+      "CVE-2026-54133"
+    ],
+    "severity": "Minor",
+    "source": "https://moodle.org/security/",
+    "publishedOn": "2026-12-15",
+    "ranges": {
+      "4.5": {
+        "firstAffected": "4.5.0",
+        "lastAffected": "4.5.16",
+        "fixed": "4.5.17"
+      },
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.9",
+        "fixed": "5.1.10"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.5",
+        "fixed": "5.2.6"
+      },
+      "5.3": {
+        "firstAffected": "5.3.0",
+        "lastAffected": "5.3.1",
+        "fixed": "5.3.2"
+      }
+    }
+  },
+  {
+    "id": "MSA-26-0068",
+    "aliases": [
+      "CVE-2026-34084",
+      "CVE-2026-45034"
+    ],
+    "severity": "Minor",
+    "source": "https://moodle.org/security/",
+    "publishedOn": "2026-12-15",
+    "ranges": {
+      "4.5": {
+        "firstAffected": "4.5.0",
+        "lastAffected": "4.5.16",
+        "fixed": "4.5.17"
+      },
+      "5.1": {
+        "firstAffected": "5.1.0",
+        "lastAffected": "5.1.9",
+        "fixed": "5.1.10"
+      },
+      "5.2": {
+        "firstAffected": "5.2.0",
+        "lastAffected": "5.2.5",
+        "fixed": "5.2.6"
+      },
+      "5.3": {
+        "firstAffected": "5.3.0",
+        "lastAffected": "5.3.1",
+        "fixed": "5.3.2"
+      }
+    }
+  }
+]
