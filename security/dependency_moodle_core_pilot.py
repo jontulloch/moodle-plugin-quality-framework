@@ -1,6 +1,6 @@
 """Opt-in Moodle core release matching against a small reviewed advisory sample.
 
-Only six immutable public release metadata files are accepted. This is not an
+Only fourteen immutable public release metadata files are accepted. This is not an
 installation attestation, a comprehensive advisory feed, or a release gate.
 """
 import argparse
@@ -23,6 +23,7 @@ MAX_METADATA = 4096
 REVIEWED_ON = "2026-12-18"
 RELEASE_SOURCE = "https://moodledev.io/general/releases"
 ADVISORY_SOURCE = "https://moodle.org/security/index.php?o=3&p=3"
+RECENT_ADVISORY_SOURCE = "https://moodle.org/security/"
 RAW_ROOT = "https://raw.githubusercontent.com/moodle/moodle/"
 CONTROL_RELEASES = [
     {
@@ -84,107 +85,91 @@ CONTROL_RELEASES = [
         "versionBuild": "2026042002.00",
         "buildDate": "20260810",
         "branch": "502"
+    },
+    {
+        "release": "4.5.16",
+        "tag": "v4.5.16",
+        "revision": "69ef83ad2948db19595106671f03a1429679c870",
+        "metadataPath": "version.php",
+        "metadataSha256": "8f49a4374d55fa2ecd74be34401b64aca9f7d451dcdac62633352eb798a4fbe7",
+        "versionBuild": "2024100716.00",
+        "buildDate": "20261112",
+        "branch": "405"
+    },
+    {
+        "release": "4.5.17",
+        "tag": "v4.5.17",
+        "revision": "9bf85a81cca25af2547355ad8950c40118567833",
+        "metadataPath": "version.php",
+        "metadataSha256": "f4d1c46451651d2b1df80bd075b98b857b7998a4ba38f5a0e2c0d60380301aa1",
+        "versionBuild": "2024100717.00",
+        "buildDate": "20261207",
+        "branch": "405"
+    },
+    {
+        "release": "5.1.9",
+        "tag": "v5.1.9",
+        "revision": "939b25ee6be4117f01a0d02e280a3cfa8270a1d9",
+        "metadataPath": "public/version.php",
+        "metadataSha256": "a65eaf0e39b58be4f0f6452b927b66f5898521baa0b3f9298ad8ad9d619cd712",
+        "versionBuild": "2025100609.00",
+        "buildDate": "20261112",
+        "branch": "501"
+    },
+    {
+        "release": "5.1.10",
+        "tag": "v5.1.10",
+        "revision": "02de104948d893e69fff1d30bd7d408eb101097c",
+        "metadataPath": "public/version.php",
+        "metadataSha256": "7d99a73206c81fd1b377b4f7c8356ad77a043ee5e6492af095c729057c480fab",
+        "versionBuild": "2025100610.00",
+        "buildDate": "20261207",
+        "branch": "501"
+    },
+    {
+        "release": "5.2.5",
+        "tag": "v5.2.5",
+        "revision": "5ce15767f3ab3f74f5e0a593ef225494d214e166",
+        "metadataPath": "public/version.php",
+        "metadataSha256": "11dc0fba4ea7d6f73fa92d023f23d69b0761d3864eef513baef4d4b1def1bafd",
+        "versionBuild": "2026042005.00",
+        "buildDate": "20261112",
+        "branch": "502"
+    },
+    {
+        "release": "5.2.6",
+        "tag": "v5.2.6",
+        "revision": "65e86a943503f7c2fbfec3348f3a983b18904244",
+        "metadataPath": "public/version.php",
+        "metadataSha256": "a78ba8e97a3d8112e6b1a5b9f87a49c8c4ac99e11cf5a69e0c29b0ee4d6b11e9",
+        "versionBuild": "2026042006.00",
+        "buildDate": "20261207",
+        "branch": "502"
+    },
+    {
+        "release": "5.3.1",
+        "tag": "v5.3.1",
+        "revision": "cfe123f26fc7071981fe949cb16cd5a08a8234f1",
+        "metadataPath": "public/version.php",
+        "metadataSha256": "57ec970db925e253ceec0575e5d833c6f23e860301b9605d5c93863563f29d90",
+        "versionBuild": "2026100501.00",
+        "buildDate": "20261112",
+        "branch": "503"
+    },
+    {
+        "release": "5.3.2",
+        "tag": "v5.3.2",
+        "revision": "07e0b772dd712500fb508b6c0515da33f323b1f6",
+        "metadataPath": "public/version.php",
+        "metadataSha256": "b94c6b4e00e99a18d3e81b02a2f1ffda255d10ab8c33df8553c948cb7d65a8a5",
+        "versionBuild": "2026100502.00",
+        "buildDate": "20261207",
+        "branch": "503"
     }
 ]
-# Only explicitly reviewed ranges on the three selected release lines are represented.
-# Official Moodle Severity/Risk labels, not inferred CVSS ratings.
-ADVISORIES = [
-    {
-        "id": "MSA-26-0032",
-        "aliases": [
-            "CVE-2026-102579"
-        ],
-        "severity": "Serious",
-        "source": "https://moodle.org/mod/forum/discuss.php?d=482497",
-        "ranges": {
-            "4.5": {
-                "firstAffected": "4.5.0",
-                "lastAffected": "4.5.12",
-                "fixed": "4.5.13"
-            },
-            "5.1": {
-                "firstAffected": "5.1.0",
-                "lastAffected": "5.1.5",
-                "fixed": "5.1.6"
-            },
-            "5.2": {
-                "firstAffected": "5.2.0",
-                "lastAffected": "5.2.1",
-                "fixed": "5.2.2"
-            }
-        }
-    },
-    {
-        "id": "MSA-26-0033",
-        "aliases": [
-            "CVE-2026-102580"
-        ],
-        "severity": "Minor",
-        "source": "https://moodle.org/mod/forum/discuss.php?d=482498",
-        "ranges": {
-            "4.5": {
-                "firstAffected": "4.5.0",
-                "lastAffected": "4.5.12",
-                "fixed": "4.5.13"
-            },
-            "5.1": {
-                "firstAffected": "5.1.0",
-                "lastAffected": "5.1.5",
-                "fixed": "5.1.6"
-            },
-            "5.2": {
-                "firstAffected": "5.2.0",
-                "lastAffected": "5.2.1",
-                "fixed": "5.2.2"
-            }
-        }
-    },
-    {
-        "id": "MSA-26-0034",
-        "aliases": [
-            "CVE-2026-102581"
-        ],
-        "severity": "Minor",
-        "source": "https://moodle.org/security/index.php?o=3&p=3",
-        "ranges": {
-            "4.5": {
-                "firstAffected": "4.5.0",
-                "lastAffected": "4.5.12",
-                "fixed": "4.5.13"
-            },
-            "5.1": {
-                "firstAffected": "5.1.0",
-                "lastAffected": "5.1.5",
-                "fixed": "5.1.6"
-            },
-            "5.2": {
-                "firstAffected": "5.2.0",
-                "lastAffected": "5.2.1",
-                "fixed": "5.2.2"
-            }
-        }
-    },
-    {
-        "id": "MSA-26-0037",
-        "aliases": [
-            "CVE-2026-102584"
-        ],
-        "severity": "Minor",
-        "source": "https://moodle.org/security/index.php?o=3&p=3",
-        "ranges": {
-            "5.1": {
-                "firstAffected": "5.1.0",
-                "lastAffected": "5.1.5",
-                "fixed": "5.1.6"
-            },
-            "5.2": {
-                "firstAffected": "5.2.0",
-                "lastAffected": "5.2.1",
-                "fixed": "5.2.2"
-            }
-        }
-    }
-]
+CATALOG_PATH = Path(__file__).with_name("moodle_core_advisory_sample.json")
+MAX_CATALOG_BYTES = 32768
+SAMPLE_BRANCHES = {"4.5", "5.1", "5.2", "5.3"}
 ASSESSMENT = "Review required; sample only, not a complete Moodle security assessment"
 
 
@@ -212,6 +197,44 @@ def release_parts(value):
     if len(value) > 32:
         raise CorePilotError("Version exceeds limit")
     return tuple(int(x) for x in value.split("."))
+
+
+def validate_advisories(data):
+    """Validate the reviewed local fact catalogue before any transfer."""
+    if not isinstance(data, list) or not 1 <= len(data) <= 100:
+        raise CorePilotError("Advisory catalogue invalid")
+    ids = set()
+    for row in data:
+        if (not isinstance(row, dict) or set(row) != {"id", "aliases", "severity", "source", "publishedOn", "ranges"}
+                or not isinstance(row["id"], str) or not re.fullmatch(r"MSA-\d{2}-\d{4}", row["id"])
+                or row["id"] in ids or row["severity"] not in ("Minor", "Serious", "Critical")
+                or not isinstance(row["source"], str) or not re.fullmatch(
+                    r"https://moodle\.org/(?:security/|security/index\.php\?o=3&p=3|mod/forum/discuss\.php\?d=\d+)", row["source"])
+                or not isinstance(row["publishedOn"], str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", row["publishedOn"])
+                or not isinstance(row["aliases"], list) or not 1 <= len(row["aliases"]) <= 8
+                or any(not isinstance(alias, str) or not re.fullmatch(r"CVE-\d{4}-\d{4,}", alias)
+                       for alias in row["aliases"])
+                or len(set(row["aliases"])) != len(row["aliases"])
+                or not isinstance(row["ranges"], dict) or not row["ranges"]
+                or not set(row["ranges"]) <= SAMPLE_BRANCHES):
+            raise CorePilotError("Advisory catalogue record invalid")
+        ids.add(row["id"])
+        for branch, ranges in row["ranges"].items():
+            if not isinstance(ranges, dict) or set(ranges) != {"firstAffected", "lastAffected", "fixed"}:
+                raise CorePilotError("Advisory sample range invalid")
+            first, last, fix = (release_parts(ranges[key]) for key in ("firstAffected", "lastAffected", "fixed"))
+            if (".".join(str(x) for x in first[:2]) != branch or first[:2] != last[:2]
+                    or last[:2] != fix[:2] or not first <= last < fix):
+                raise CorePilotError("Advisory sample range inconsistent")
+    return data
+
+
+def load_advisories():
+    with CATALOG_PATH.open("rb") as stream:
+        raw = stream.read(MAX_CATALOG_BYTES + 1)
+    if not 0 < len(raw) <= MAX_CATALOG_BYTES:
+        raise CorePilotError("Advisory catalogue size invalid")
+    return validate_advisories(json.loads(raw))
 
 
 def parse_metadata(raw):
@@ -254,7 +277,7 @@ def control_record(release):
     return matches[0]
 
 
-def assess(raw, release):
+def assess(raw, release, advisories=None):
     """Compare only the pinned public release bytes, not user-supplied version claims."""
     expected = control_record(release)
     observed = parse_metadata(raw)
@@ -262,10 +285,12 @@ def assess(raw, release):
             or any(observed[k] != expected[k] for k in ("release", "versionBuild", "buildDate", "branch"))):
         raise CorePilotError("Core release metadata digest or identity mismatch")
     candidate = release_parts(observed["release"])
+    if advisories is None:
+        advisories = load_advisories()
     findings = []
     unassessed = []
     branch = ".".join(str(part) for part in candidate[:2])
-    for advisory in ADVISORIES:
+    for advisory in advisories:
         # A missing branch range means not assessed, not "unaffected".
         selected = advisory["ranges"].get(branch)
         if selected is None:
@@ -283,13 +308,13 @@ def assess(raw, release):
             "tag": expected["tag"], "upstreamRevision": expected["revision"],
             "metadataSha256": expected["metadataSha256"], "metadataPath": expected["metadataPath"], "metadataVerified": True,
             "deploymentVerified": False, "scope": "Official public release control",
-            "sampleAdvisories": len(ADVISORIES), "assessedAdvisories": len(ADVISORIES) - len(unassessed),
+            "sampleAdvisories": len(advisories), "assessedAdvisories": len(advisories) - len(unassessed),
             "matchedAdvisories": findings, "notAssessedAdvisoryIds": unassessed,
             "result": "Advisories matched in sample" if findings else "No match in sample"}
 
 
 def retrieve(release, root):
-    """Six fixed public, immutable metadata URLs; no inherited credentials or redirects."""
+    """Fourteen fixed public, immutable metadata URLs; no inherited credentials or redirects."""
     expected = control_record(release)
     url = RAW_ROOT + expected["revision"] + "/" + expected["metadataPath"]
     raw, _, code, metrics = capture(
@@ -303,13 +328,13 @@ def retrieve(release, root):
     return raw, metrics
 
 
-def run_controls():
+def run_controls(advisories):
     results = []
     with tempfile.TemporaryDirectory(prefix="moodle-core-public-control-") as directory:
         root = Path(directory)
         for row in CONTROL_RELEASES:
             raw, metrics = retrieve(row["release"], root)
-            result = assess(raw, row["release"])
+            result = assess(raw, row["release"], advisories)
             result["transfer"] = metrics
             results.append(result)
     return results
@@ -318,12 +343,20 @@ def run_controls():
 def controls_pass(results):
     # Explicit expectations independent of the matching algorithm.
     expected = {
-        "4.5.12": (["MSA-26-0032", "MSA-26-0033", "MSA-26-0034"], ["MSA-26-0037"]),
-        "4.5.13": ([], ["MSA-26-0037"]),
-        "5.1.5": (["MSA-26-0032", "MSA-26-0033", "MSA-26-0034", "MSA-26-0037"], []),
-        "5.1.6": ([], []),
-        "5.2.1": (["MSA-26-0032", "MSA-26-0033", "MSA-26-0034", "MSA-26-0037"], []),
-        "5.2.2": ([], []),
+        "4.5.12": (["MSA-26-0032","MSA-26-0033","MSA-26-0034","MSA-26-0063","MSA-26-0066","MSA-26-0067","MSA-26-0068"], ["MSA-26-0037","MSA-26-0064","MSA-26-0065"]),
+        "4.5.13": (["MSA-26-0063","MSA-26-0066","MSA-26-0067","MSA-26-0068"], ["MSA-26-0037","MSA-26-0064","MSA-26-0065"]),
+        "5.1.5": (["MSA-26-0032","MSA-26-0033","MSA-26-0034","MSA-26-0037","MSA-26-0063","MSA-26-0064","MSA-26-0065","MSA-26-0066","MSA-26-0067","MSA-26-0068"], []),
+        "5.1.6": (["MSA-26-0063","MSA-26-0064","MSA-26-0065","MSA-26-0066","MSA-26-0067","MSA-26-0068"], []),
+        "5.2.1": (["MSA-26-0032","MSA-26-0033","MSA-26-0034","MSA-26-0037","MSA-26-0063","MSA-26-0064","MSA-26-0065","MSA-26-0066","MSA-26-0067","MSA-26-0068"], []),
+        "5.2.2": (["MSA-26-0063","MSA-26-0064","MSA-26-0065","MSA-26-0066","MSA-26-0067","MSA-26-0068"], []),
+        "4.5.16": (["MSA-26-0063","MSA-26-0066","MSA-26-0067","MSA-26-0068"], ["MSA-26-0037","MSA-26-0064","MSA-26-0065"]),
+        "4.5.17": ([], ["MSA-26-0037","MSA-26-0064","MSA-26-0065"]),
+        "5.1.9": (["MSA-26-0063","MSA-26-0064","MSA-26-0065","MSA-26-0066","MSA-26-0067","MSA-26-0068"], []),
+        "5.1.10": ([], []),
+        "5.2.5": (["MSA-26-0063","MSA-26-0064","MSA-26-0065","MSA-26-0066","MSA-26-0067","MSA-26-0068"], []),
+        "5.2.6": ([], []),
+        "5.3.1": (["MSA-26-0063","MSA-26-0064","MSA-26-0065","MSA-26-0066","MSA-26-0067","MSA-26-0068"], ["MSA-26-0032","MSA-26-0033","MSA-26-0034","MSA-26-0037"]),
+        "5.3.2": ([], ["MSA-26-0032","MSA-26-0033","MSA-26-0034","MSA-26-0037"]),
     }
     if len(results) != len(expected) or {row["release"] for row in results} != set(expected):
         return False
@@ -335,11 +368,12 @@ def render(evidence):
     lines = ["# Moodle core advisory matching pilot", "",
              "**Control status:** " + evidence["status"],
              "**Overall assurance:** " + ASSESSMENT + ".", "",
-             "Only six approved upstream public Moodle release metadata files are read.",
+             "Only fourteen approved upstream public Moodle release metadata files are read.",
              "No site, installed Moodle version, plugin dependencies or private data are assessed.",
-             "The reviewed sample covers four historical advisories on the 4.5, 5.1 and 5.2 release lines.",
+             "The reviewed sample covers ten selected September and December advisories on the 4.5, 5.1, 5.2 and 5.3 release lines.",
              "No match in this sample is not evidence of security.", "",
              "Release catalogue: " + RELEASE_SOURCE, "Advisory archive: " + ADVISORY_SOURCE,
+             "Recent advisory announcements: " + RECENT_ADVISORY_SOURCE,
              "Sample reviewed: " + REVIEWED_ON, ""]
     for result in evidence["controls"]:
         lines += ["- " + result["release"] + ": " + result["result"]
@@ -353,19 +387,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    evidence = {"schemaVersion": 2, "status": "Review required",
-                "scope": "Fixed public Moodle 4.5, 5.1 and 5.2 release controls only",
+    evidence = {"schemaVersion": 3, "status": "Review required",
+                "scope": "Fixed public Moodle 4.5, 5.1, 5.2 and 5.3 release controls only",
                 "assessment": ASSESSMENT, "completeAdvisoryCoverage": False,
                 "deploymentVerified": False, "sampleReviewedOn": REVIEWED_ON,
                 "releaseSource": RELEASE_SOURCE, "advisorySource": ADVISORY_SOURCE,
-                "advisorySample": list(ADVISORIES), "approvedDispatchVerified": False,
+                "recentAdvisorySource": RECENT_ADVISORY_SOURCE,
+                "advisorySample": [], "approvedDispatchVerified": False,
                 "controls": [], "temporaryFilesCleaned": False,
                 "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
                 "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", "")}
     try:
         approved_dispatch(os.environ)
         evidence["approvedDispatchVerified"] = True
-        evidence["controls"] = run_controls()
+        advisories = load_advisories()
+        evidence["advisorySample"] = advisories
+        evidence["controls"] = run_controls(advisories)
         evidence["temporaryFilesCleaned"] = True
         evidence["status"] = "Pass" if controls_pass(evidence["controls"]) else "Fail"
     except (CorePilotError, CaptureLimitError) as error:
