@@ -17,24 +17,201 @@ jobs:
       pilot_negative: true
   dependencies:
     uses: ./.github/workflows/dependency-audit.yml
+    with:
+      pilot_inventory: true
   dependency-probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Verify npm audit rejects a known vulnerable version
-        shell: bash
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify fixed public npm advisory controls
+        run: python3 security/dependency_npm_controls.py dependency-controls/npm.json
+      - name: Upload public control evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-npm-controls
+          path: dependency-controls/npm.json
+          retention-days: 7
+          if-no-files-found: error
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Verify fixed public Composer advisory controls
+        run: python3 security/dependency_composer_controls.py dependency-controls/composer.json
+      - name: Upload Composer public control evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-composer-controls
+          path: dependency-controls/composer.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Validate native advisory control evidence
+        if: always()
+        run: python3 security/dependency_control_validate.py dependency-controls dependency-controls/validation.json
+      - name: Upload native advisory validation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-native-validation
+          path: dependency-controls/validation.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify fixed public Python OSV API controls
+        run: python3 security/dependency_python_controls.py dependency-controls/python.json
+      - name: Upload Python advisory control evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-python-controls
+          path: dependency-controls/python.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Obtain pinned public OSV-Scanner release
         run: |
           set -euo pipefail
-          cd "$(mktemp -d)"
-          npm init -y
-          npm install --package-lock-only --ignore-scripts --no-audit lodash@4.17.20
-          if npm audit --audit-level=high --json > audit.json; then
-            echo 'Expected vulnerable dependency to be rejected'; exit 1
-          fi
-          python3 - <<'PY'
-          import json
-          data = json.load(open("audit.json"))
-          item = data.get("vulnerabilities", {}).get("lodash", {})
-          assert item.get("severity") in ("high", "critical"), data
-          PY
-          echo 'Expected lodash advisory detected; dependency was never executed.' >> "$GITHUB_STEP_SUMMARY"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 --max-filesize 58187936 --output "$RUNNER_TEMP/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          printf '%s  %s\n' 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' "$RUNNER_TEMP/osv-scanner" | sha256sum --check --status
+          chmod 700 "$RUNNER_TEMP/osv-scanner"
+      - name: Verify fixed public OSV-Scanner controls
+        run: python3 security/dependency_osv_controls.py "$RUNNER_TEMP/osv-scanner" dependency-controls/osv.json
+      - name: Upload OSV-Scanner control evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-controls
+          path: dependency-controls/osv.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify fixed public OSV-Scanner dependency file controls
+        run: python3 security/dependency_osv_controls.py "$RUNNER_TEMP/osv-scanner" dependency-controls/osv-files.json --dependency-files
+      - name: Upload OSV-Scanner dependency file evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-file-controls
+          path: dependency-controls/osv-files.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Validate comparative advisory evidence
+        if: always()
+        run: python3 security/dependency_comparative_validate.py dependency-controls dependency-controls/comparative-validation.json
+      - name: Upload comparative advisory validation
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-comparative-validation
+          path: dependency-controls/comparative-validation.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify synthetic OSV archive handling
+        run: python3 security/dependency_osv_archive.py dependency-controls/archive-fixtures.json --mode fixture
+      - name: Upload synthetic archive handling evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-archive-fixtures
+          path: dependency-controls/archive-fixtures.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify reusable OSV snapshot contract using synthetic archives
+        run: python3 security/dependency_osv_snapshot.py dependency-controls/snapshot-fixtures.json --mode fixture
+      - name: Upload synthetic snapshot contract evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-snapshot-fixtures
+          path: dependency-controls/snapshot-fixtures.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify central OSV metadata selection with synthetic API records
+        run: python3 security/dependency_osv_metadata.py dependency-controls/snapshot-selection-fixtures.json --mode fixture
+      - name: Upload synthetic snapshot selection evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-snapshot-selection
+          path: dependency-controls/snapshot-selection-fixtures.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify central OSV manifest wrapper using synthetic artifacts
+        run: python3 security/dependency_osv_manifest_gate.py dependency-controls/snapshot-manifest-fixtures.json --mode fixture
+      - name: Upload synthetic manifest gate evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-manifest-fixtures
+          path: dependency-controls/snapshot-manifest-fixtures.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify central OSV manifest transport with synthetic HTTP responses
+        run: python3 security/dependency_osv_manifest_transport.py dependency-controls/snapshot-transport-fixtures.json --mode fixture
+      - name: Upload synthetic manifest transport evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-manifest-transport
+          path: dependency-controls/snapshot-transport-fixtures.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify central selected OSV archive retrieval with synthetic HTTP responses
+        run: python3 security/dependency_osv_selected_archives.py dependency-controls/snapshot-selected-archive-fixtures.json --mode fixture
+      - name: Upload synthetic selected archive verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-selected-archives
+          path: dependency-controls/snapshot-selected-archive-fixtures.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify synthetic OSV-Scanner controls in isolated network namespace
+        run: |
+          set -euo pipefail
+          parent_namespace="$(/usr/bin/readlink /proc/self/ns/net)"
+          runner_uid="$(/usr/bin/id -u)"
+          runner_gid="$(/usr/bin/id -g)"
+          test "$runner_uid" -ne 0
+          test "$runner_gid" -ne 0
+          # Only trusted OS setup tools run with privilege; Python and scanner run as the CI user.
+          sudo -n -- /usr/bin/unshare --net -- /usr/bin/setpriv \
+            --reuid="$runner_uid" --regid="$runner_gid" --clear-groups \
+            --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- \
+            /usr/bin/env -i PATH=/usr/bin:/bin GITHUB_SHA="$GITHUB_SHA" \
+            GITHUB_RUN_ID="$GITHUB_RUN_ID" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
+            /usr/bin/python3 security/dependency_osv_offline.py "$RUNNER_TEMP/osv-scanner" \
+            dependency-controls/osv-offline.json --parent-network-namespace "$parent_namespace"
+      - name: Upload synthetic offline scanner evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-offline-controls
+          path: dependency-controls/osv-offline.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Verify selected central archive staging and matching in isolated network namespace
+        run: |
+          set -euo pipefail
+          parent_namespace="$(/usr/bin/readlink /proc/self/ns/net)"
+          runner_uid="$(/usr/bin/id -u)"
+          runner_gid="$(/usr/bin/id -g)"
+          test "$runner_uid" -ne 0
+          test "$runner_gid" -ne 0
+          sudo -n -- /usr/bin/unshare --net -- /usr/bin/setpriv \
+            --reuid="$runner_uid" --regid="$runner_gid" --clear-groups \
+            --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- \
+            /usr/bin/env -i PATH=/usr/bin:/bin GITHUB_SHA="$GITHUB_SHA" \
+            GITHUB_RUN_ID="$GITHUB_RUN_ID" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
+            /usr/bin/python3 security/dependency_osv_selected_offline.py "$RUNNER_TEMP/osv-scanner" \
+            dependency-controls/osv-selected-offline.json --parent-network-namespace "$parent_namespace"
+      - name: Upload synthetic selected isolated scanner evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dependency-osv-selected-offline
+          path: dependency-controls/osv-selected-offline.json
+          retention-days: 7
+          if-no-files-found: error
