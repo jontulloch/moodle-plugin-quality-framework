@@ -22,7 +22,13 @@ MAX_TOTAL_DOWNLOAD = 370_000_000
 MAX_DOWNLOAD = 100_000_000  # Default for synthetic/standalone archive inspection.
 MAX_EXPANDED = 500_000_000
 MAX_MEMBER = 4_000_000
-MAX_ENTRIES = 100_000
+MAX_ENTRIES = 100_000  # Default for synthetic/standalone inspection.
+# Live ZIP directory measurement, run 50276331363 (2026-12-18).
+# npm: 234,574 entries / 399,218,414 declared expanded bytes.
+# Packagist: 7,651 / 28,272,887; PyPI: 27,311 / 84,026,104.
+# Rounded, fixed limits with growth headroom; never derived from incoming metadata.
+ENTRY_BUDGETS = {"npm": 300_000, "Packagist": 10_000, "PyPI": 40_000}
+EXPANDED_BUDGETS = {"npm": 500_000_000, "Packagist": 40_000_000, "PyPI": 120_000_000}
 MAX_AGE = timedelta(days=7)
 
 
@@ -40,8 +46,17 @@ def freshness(value, now):
         raise EvidenceError("Missing, stale or future archive modification time") from None
 
 
-def inspect_archive(path, max_download=MAX_DOWNLOAD, *, expected_sha256=None):
+def archive_structure_limits(ecosystem=None):
+    if ecosystem is None:
+        return MAX_ENTRIES, MAX_EXPANDED
+    if ecosystem not in ECOSYSTEMS:
+        raise EvidenceError("Unsupported advisory ecosystem")
+    return ENTRY_BUDGETS[ecosystem], EXPANDED_BUDGETS[ecosystem]
+
+
+def inspect_archive(path, max_download=MAX_DOWNLOAD, *, expected_sha256=None, ecosystem=None):
     """Validate flat advisory JSON members without extracting to disk."""
+    max_entries, max_expanded = archive_structure_limits(ecosystem)
     if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= max_download:
         raise EvidenceError("Unsafe or oversized archive")
     with path.open("rb") as handle:
@@ -50,8 +65,11 @@ def inspect_archive(path, max_download=MAX_DOWNLOAD, *, expected_sha256=None):
         raise EvidenceError("Required advisory archive fingerprint differs from manifest")
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
-        if not 0 < len(entries) <= MAX_ENTRIES:
+        if not 0 < len(entries) <= max_entries:
             raise EvidenceError("Invalid archive entry count")
+        # Reject excessive declared expansion before opening any member.
+        if sum(entry.file_size for entry in entries) > max_expanded:
+            raise EvidenceError("Expanded archive exceeds limit")
         seen = set()
         total = 0
         for entry in entries:
@@ -65,7 +83,7 @@ def inspect_archive(path, max_download=MAX_DOWNLOAD, *, expected_sha256=None):
                 raise EvidenceError("Unsafe or unsupported archive member")
             seen.add(name)
             total += entry.file_size
-            if total > MAX_EXPANDED:
+            if total > max_expanded:
                 raise EvidenceError("Expanded archive exceeds limit")
             with archive.open(entry) as member:
                 raw = member.read(MAX_MEMBER + 1)
@@ -117,7 +135,7 @@ def acquire(ecosystem, root):
     if not metadata["withinDownloadBudget"] or metadata["publishedBytes"] != path.stat().st_size:
         raise EvidenceError("Archive download size differs from approved metadata")
     modified = metadata["sourceLastModified"]
-    result = inspect_archive(path, DOWNLOAD_BUDGETS[ecosystem])
+    result = inspect_archive(path, DOWNLOAD_BUDGETS[ecosystem], ecosystem=ecosystem)
     headers.unlink()
     return {"ecosystem": ecosystem, "source": url, "retrievedAt": now.isoformat(),
             "sourceLastModified": modified, "elapsedMs": round((time.monotonic() - start) * 1000),
@@ -214,7 +232,8 @@ def main():
                 "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
                 "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""), "archives": [],
                 "maxAgeDays": MAX_AGE.days, "downloadBudgetBytes": DOWNLOAD_BUDGETS,
-                "totalDownloadBudgetBytes": MAX_TOTAL_DOWNLOAD, "expandedBudgetPerArchiveBytes": MAX_EXPANDED}
+                "totalDownloadBudgetBytes": MAX_TOTAL_DOWNLOAD, "expandedBudgetPerArchiveBytes": MAX_EXPANDED,
+                "entryBudgetByEcosystem": ENTRY_BUDGETS, "expandedBudgetBytesByEcosystem": EXPANDED_BUDGETS}
     try:
         with tempfile.TemporaryDirectory(prefix="osv-archive-acquisition-") as directory:
             root = Path(directory)
