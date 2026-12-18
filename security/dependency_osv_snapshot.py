@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from dependency_osv_archive import (BASE, ECOSYSTEMS, DOWNLOAD_BUDGETS, MAX_TOTAL_DOWNLOAD,
-                                    MAX_EXPANDED, MAX_ENTRIES, MAX_AGE, inspect_archive)
+                                    MAX_AGE, archive_structure_limits, inspect_archive)
 from dependency_packages import parse_json
 
 REPOSITORY = "jontulloch/moodle-plugin-quality-framework"
@@ -86,10 +86,11 @@ def validate_manifest(manifest, expected_identity, now, *, kind="live"):
         retrieved = timestamp(row["retrievedAt"], now)
         if modified > retrieved + CLOCK_TOLERANCE or retrieved > created:
             raise ManifestError("Snapshot timestamp ordering inconsistent")
+        max_entries, max_expanded = archive_structure_limits(ecosystem)
         if (not isinstance(row["sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", row["sha256"])
                 or any(type(row[k]) is not int or not 0 < row[k] <= limit for k, limit in
-                       (("archiveBytes", DOWNLOAD_BUDGETS[ecosystem]), ("expandedBytes", MAX_EXPANDED),
-                        ("advisoryCount", MAX_ENTRIES)))):
+                       (("archiveBytes", DOWNLOAD_BUDGETS[ecosystem]), ("expandedBytes", max_expanded),
+                        ("advisoryCount", max_entries)))):
             raise ManifestError("Snapshot integrity metadata missing or outside budget")
         by_ecosystem[ecosystem] = row
     total = sum(r["archiveBytes"] for r in rows)
@@ -161,7 +162,7 @@ def verify_selected(root, manifest, expected_identity, required, now, *, kind="l
     for ecosystem in required:
         row = rows[ecosystem]
         try:
-            actual = inspect_archive(archive_file(root, row), DOWNLOAD_BUDGETS[ecosystem])
+            actual = inspect_archive(archive_file(root, row), DOWNLOAD_BUDGETS[ecosystem], ecosystem=ecosystem)
         except ManifestError:
             raise
         except (OSError, ValueError, TypeError, RuntimeError, RecursionError, zipfile.BadZipFile):

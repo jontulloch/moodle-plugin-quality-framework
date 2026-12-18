@@ -140,7 +140,8 @@ def verify_wrapper(path, selected, root):
                 if count != row["archiveBytes"]:
                     raise ArchiveError("Selected inner archive size mismatch")
         # Inspect only after the inner fingerprint matches the verified manifest.
-        actual = inspect_archive(inner, DOWNLOAD_BUDGETS[row["ecosystem"]], expected_sha256=row["sha256"])
+        actual = inspect_archive(inner, DOWNLOAD_BUDGETS[row["ecosystem"]], expected_sha256=row["sha256"],
+                                 ecosystem=row["ecosystem"])
         if any(actual[k] != row[k] for k in ("sha256", "archiveBytes", "expandedBytes", "advisoryCount")):
             raise ArchiveError("Selected inner archive metrics differ from manifest")
         return {"ecosystem": row["ecosystem"], "artifactId": ref["artifactId"],
