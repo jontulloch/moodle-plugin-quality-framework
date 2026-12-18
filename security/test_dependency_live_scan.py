@@ -1,0 +1,213 @@
+"""Regression tests for the explicitly approved live-data scan (no live transfer)."""
+import json
+import os
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+import dependency_osv_live_scan as scan
+from dependency_osv_controls import EvidenceError
+from dependency_osv_archive import BASE
+from dependency_osv_manifest_gate import fixture_plan, plan_with_fixture_wrapper, write_fixture_wrapper
+from dependency_osv_manifest_transport import download_manifest, fixture_http
+from dependency_osv_selected_archives import retrieve_selected
+from dependency_osv_snapshot import artifact_name
+from test_dependency_live_smoke import TOKEN
+
+
+def dispatch():
+    return {
+        "GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": scan.REPOSITORY,
+        "GITHUB_REPOSITORY_ID": str(scan.REPOSITORY_ID), "GITHUB_REF": "refs/heads/main",
+        "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_WORKFLOW_REF": scan.REPOSITORY + "/" + scan.WORKFLOW_PATH + "@refs/heads/main",
+        "GITHUB_SHA": "a" * 40, "GITHUB_RUN_ID": "123",
+        scan.CONFIRM_ENV: "true", scan.EXPECTED_RUN_ENV: "456",
+    }
+
+
+def scanner_response(index, finding):
+    data = scan.fixed_inventory(index)
+    row = data["results"][0]["packages"][0]
+    row["vulnerabilities"] = [{"id": next(iter(scan.PUBLIC_SPEC[0][3]))}] if finding else []
+    return json.dumps(data).encode(), b"", int(finding), {
+        "stdoutBytes": 100, "stderrBytes": 0, "elapsedMs": 12}
+
+
+class TestLiveScan(unittest.TestCase):
+    def test_dispatch_rejects_each_changed_field(self):
+        self.assertEqual(scan.approved_run(dispatch()), "456")
+        for key in dispatch():
+            with self.subTest(key=key):
+                env = dispatch()
+                env[key] = ""
+                with self.assertRaises(scan.ScanError):
+                    scan.approved_run(env)
+
+    def test_fixed_input_and_offline_command(self):
+        for index in (0, 1):
+            with self.subTest(index=index), patch.object(scan, "capture",
+                    return_value=scanner_response(index, index == 0)) as capture:
+                result = scan.run_control(Path("/scanner"), Path("/verified-db"), index)
+                self.assertEqual(result["status"], "Pass")
+                self.assertEqual(result["targetDetected"], index == 0)
+                command = capture.call_args.args[0]
+                self.assertIn("--offline", command)
+                self.assertIn("--no-resolve", command)
+                self.assertIn("--no-call-analysis=all", command)
+                self.assertIn("/verified-db", command)
+                self.assertNotIn(scan.TOKEN_ENV, capture.call_args.kwargs["env"])
+                self.assertEqual(len(scan.fixed_inventory(index)["results"][0]["packages"]), 1)
+        with self.assertRaises(scan.ScanError):
+            scan.fixed_inventory(2)
+
+    def test_negative_control_reappearance_and_positive_missing(self):
+        for index in (0, 1):
+            with self.subTest(index=index), patch.object(scan, "capture",
+                    return_value=scanner_response(index, index == 1)):
+                self.assertEqual(scan.run_control(Path("/scanner"), Path("/db"), index)["status"], "Fail")
+
+    def test_unknown_and_duplicate_package_rejected(self):
+        raw, err, code, metrics = scanner_response(0, True)
+        for attack in ("unexpected", "duplicate"):
+            data = json.loads(raw)
+            records = data["results"][0]["packages"]
+            if attack == "unexpected":
+                records[0]["package"]["name"] = "example/unexpected"
+            else:
+                records.append(records[0])
+            with self.subTest(attack=attack), patch.object(scan, "capture",
+                    return_value=(json.dumps(data).encode(), err, code, metrics)):
+                with self.assertRaises(EvidenceError):
+                    scan.run_control(Path("/scanner"), Path("/db"), 0)
+
+    def test_isolation_and_stage_must_pass_before_scanner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "plan.json").write_text("{}", encoding="utf-8")
+            for gate in ("verify_network_isolation", "approved_plan", "verify_staged", "verify_binary"):
+                with self.subTest(gate=gate), patch.object(scan, "verify_network_isolation"), \
+                        patch.object(scan, "approved_plan"), patch.object(scan, "verify_staged"), \
+                        patch.object(scan, "verify_binary"), patch.object(scan, "run_control") as runner:
+                    getattr(scan, gate).side_effect = ValueError("Test refusal")
+                    with self.assertRaises(ValueError):
+                        scan.isolated_controls(Path("/scanner"), root, "456", "net:[123]")
+                    runner.assert_not_called()
+
+    def test_changed_stage_discards_result_and_prevents_second_scan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "plan.json").write_text("{}", encoding="utf-8")
+            with patch.object(scan, "verify_network_isolation"), patch.object(scan, "approved_plan"), \
+                    patch.object(scan, "verify_binary"), patch.object(scan, "run_control") as runner, \
+                    patch.object(scan, "verify_staged", side_effect=[{"stage": 1}, {"stage": 1}, {"stage": 2}]):
+                with self.assertRaises(scan.ScanError):
+                    scan.isolated_controls(Path("/scanner"), root, "456", "net:[123]")
+                runner.assert_called_once()
+
+    def test_child_launch_uses_clean_environment_and_unprivileged_identity(self):
+        with patch.object(scan.os, "getuid", return_value=1001), \
+                patch.object(scan.os, "getgid", return_value=1001), \
+                patch.object(scan.os, "readlink", return_value="net:[123]"), \
+                patch.object(scan, "capture", return_value=(b"{}", b"", 0, {})) as capture:
+            self.assertEqual(scan.launch_isolated(Path("/scanner"), Path("/private"), "456"), {})
+            command = capture.call_args.args[0]
+            self.assertIn("--net", command)
+            self.assertIn("--reuid=1001", command)
+            self.assertIn("--clear-groups", command)
+            self.assertIn("--bounding-set=-all", command)
+            self.assertIn("--no-new-privs", command)
+            self.assertIn("-i", command)
+            self.assertEqual(capture.call_args.kwargs["env"], {"PATH": "/usr/bin:/bin"})
+
+    def test_incomplete_child_evidence_rejected(self):
+        for result in ({}, {"stage": {}, "networkIsolationVerified": True, "scannerDigestVerified": True,
+                            "controls": []}):
+            with self.assertRaises(scan.ScanError):
+                scan.validate_child(result, {})
+
+    def test_valid_child_evidence_and_tampering(self):
+        controls = []
+        for index in (0, 1):
+            with patch.object(scan, "capture", return_value=scanner_response(index, index == 0)):
+                controls.append(scan.run_control(Path("/scanner"), Path("/db"), index))
+        result = {"stage": {"stageVerified": True}, "networkIsolationVerified": True,
+                  "scannerDigestVerified": True, "controls": controls}
+        self.assertEqual(scan.validate_child(result, result["stage"]), controls)
+        controls[0]["targetDetected"] = False
+        with self.assertRaises(scan.ScanError):
+            scan.validate_child(result, result["stage"])
+
+
+    def test_main_refuses_unapproved_dispatch_before_transfer_or_scanner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "evidence.json"
+            with patch.dict(os.environ, dict(dispatch(), GITHUB_REF="refs/heads/feature",
+                                              **{scan.TOKEN_ENV: TOKEN}), clear=True), \
+                    patch("sys.argv", ["scan", "/scanner", str(output)]), \
+                    patch.object(scan, "public_plan") as resolve, \
+                    patch.object(scan, "launch_isolated") as launch:
+                self.assertEqual(scan.main(), 1)
+                resolve.assert_not_called()
+                launch.assert_not_called()
+                self.assertNotIn(scan.TOKEN_ENV, os.environ)
+            self.assertFalse(json.loads(output.read_text())["scannerExecutionVerified"])
+
+    def test_mock_live_transfer_stage_controls_and_cleanup(self):
+        # Live-shaped synthetic archive and HTTP responses only. No network, actual scanner or token.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(timezone.utc)
+            wrapper, plan, manifest = fixture_plan(root, now, list(scan.REQUIRED))
+            manifest["kind"] = "live"
+            for row in manifest["archives"]:
+                row["source"] = BASE + row["ecosystem"] + "/all.zip"
+                row["artifactName"] = artifact_name(row["ecosystem"], "live")
+            write_fixture_wrapper(wrapper, [("snapshot.json", json.dumps(manifest).encode())])
+            plan = plan_with_fixture_wrapper(plan, wrapper)
+            selected = (root / "wrapper-Packagist.zip").read_bytes()
+            queue = []
+            for ref, raw, stream in ((plan["manifestArtifact"], wrapper.read_bytes(), False),
+                                     (plan["selectedArchives"][0], selected, True)):
+                url = "https://fixturestorage.blob.core.windows.net/manifest.zip?fixture=" + str(ref["artifactId"])
+                queue.extend([(False, fixture_http(302, extra=[(b"Location", url.encode())])),
+                              (stream, fixture_http(200, raw))])
+            def fake_transport(args, **kwargs):
+                stream, raw = queue.pop(0)
+                if stream:
+                    kwargs["stdout_sink"](raw)
+                    return b"", b"", 0, {}
+                return raw, b"", 0, {}
+            private_paths = []
+            def fake_isolated(binary, private, expected_run):
+                private_paths.append(private)
+                self.assertNotIn(scan.TOKEN_ENV, os.environ)
+                with patch.object(scan, "verify_network_isolation"), \
+                        patch.object(scan, "capture", side_effect=[scanner_response(0, True),
+                                                                  scanner_response(1, False)]):
+                    return scan.isolated_controls(binary, private, expected_run, "net:[123]")
+            output = root / "scan.json"
+            env = dict(dispatch(), **{scan.EXPECTED_RUN_ENV: "101", scan.TOKEN_ENV: TOKEN})
+            with patch.dict(os.environ, env, clear=True), patch("sys.argv", ["scan", "/scanner", str(output)]), \
+                    patch.object(scan, "public_plan", return_value=plan), patch.object(scan, "verify_binary"), \
+                    patch.object(scan, "download_manifest", side_effect=lambda *a, **k:
+                                 download_manifest(*a, **k, capture_fn=fake_transport)), \
+                    patch.object(scan, "retrieve_selected", side_effect=lambda *a, **k:
+                                 retrieve_selected(*a, **k, capture_fn=fake_transport)), \
+                    patch.object(scan, "launch_isolated", side_effect=fake_isolated):
+                self.assertEqual(scan.main(), 0)
+            self.assertFalse(queue)
+            self.assertEqual(len(private_paths), 1)
+            self.assertFalse(private_paths[0].exists())
+            evidence = json.loads(output.read_text())
+            self.assertEqual(evidence["status"], "Pass")
+            self.assertTrue(evidence["scannerExecutionVerified"])
+            self.assertTrue(evidence["networkIsolationVerified"])
+            self.assertTrue(evidence["temporaryFilesCleaned"])
+            self.assertEqual(evidence["verifiedArtifactPayloadBytes"], plan["plannedArtifactBytes"])
+            self.assertNotIn(TOKEN, output.read_text())
+
+if __name__ == "__main__":
+    unittest.main()

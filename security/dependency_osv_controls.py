@@ -44,7 +44,7 @@ def fixture(index):
 FILE_SOURCES = {"npm": "package-lock.json", "Packagist": "composer.lock", "PyPI": "requirements.txt"}
 
 
-def evaluate(raw, code, index, source_root=None):
+def evaluate(raw, code, index, source_root=None, *, specs=SPECS):
     if index not in (0, 1) or code not in (0, 1) or len(raw) > MAX_STDOUT:
         raise EvidenceError("Unsupported scanner result")
     try:
@@ -54,7 +54,7 @@ def evaluate(raw, code, index, source_root=None):
     results = data.get("results")
     if not isinstance(results, list) or not results:
         raise EvidenceError("Missing scanner results")
-    expected = {(e, n, vs[index]): targets for e, n, vs, targets in SPECS}
+    expected = {(e, n, vs[index]): targets for e, n, vs, targets in specs}
     observed = {}
     sources = {}
     any_findings = False
