@@ -190,6 +190,7 @@ def get_metadata(endpoint, root):
     allowed = (endpoint == "/actions/workflows/" + WORKFLOW_FILE
                or re.fullmatch(r"/actions/workflows/[1-9][0-9]{0,19}/runs", endpoint.removesuffix(RUN_QUERY))
                and endpoint.endswith(RUN_QUERY)
+               or re.fullmatch(r"/actions/runs/[1-9][0-9]{0,19}", endpoint)
                or re.fullmatch(r"/actions/runs/[1-9][0-9]{0,19}/artifacts", endpoint.removesuffix(ARTIFACT_QUERY))
                and endpoint.endswith(ARTIFACT_QUERY))
     if not allowed:
@@ -207,6 +208,8 @@ def get_metadata(endpoint, root):
         raise PlanError("Public GitHub metadata request unavailable") from None
     body, separator, status = raw.rpartition(b"\n")
     if code != 0 or not separator or status != b"200" or len(body) > MAX_METADATA_BYTES:
+        if separator and status in (b"403", b"404", b"429", b"500", b"502", b"503", b"504"):
+            raise PlanError("Public GitHub metadata request failed (HTTP " + status.decode("ascii") + ")")
         raise PlanError("Public GitHub metadata request unsuccessful")
     try:
         return parse_json(body.decode("utf-8"))
@@ -221,6 +224,29 @@ def public_plan(required, now):
         workflow_id = workflow_identity(workflow)
         runs = get_metadata("/actions/workflows/" + str(workflow_id) + "/runs" + RUN_QUERY, root)
         return select_plan(workflow, runs,
+                           lambda run_id: get_metadata("/actions/runs/" + str(run_id) + "/artifacts" + ARTIFACT_QUERY, root),
+                           required, now)
+
+
+
+def public_approved_plan(required, expected_run, now):
+    """Exact public run lookup for an explicitly approved, still-fresh live pilot.
+
+    No run history search or fallback. The same central identity, freshness,
+    complete publication, artifact and selection checks as public_plan apply.
+    """
+    if not isinstance(expected_run, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", expected_run):
+        raise PlanError("Explicit approved producer run ID invalid")
+    with tempfile.TemporaryDirectory(prefix="osv-github-approved-metadata-") as directory:
+        root = Path(directory)
+        workflow = get_metadata("/actions/workflows/" + WORKFLOW_FILE, root)
+        workflow_id = workflow_identity(workflow)
+        run = get_metadata("/actions/runs/" + expected_run, root)
+        if (not isinstance(run, dict) or not positive_id(run.get("id"))
+                or str(run["id"]) != expected_run
+                or eligible_run(run, workflow_id, now) is None):
+            raise PlanError("Explicit approved producer run not eligible")
+        return select_plan(workflow, {"total_count": 1, "workflow_runs": [run]},
                            lambda run_id: get_metadata("/actions/runs/" + str(run_id) + "/artifacts" + ARTIFACT_QUERY, root),
                            required, now)
 
