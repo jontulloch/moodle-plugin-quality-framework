@@ -22,7 +22,15 @@ MAX_SIGNED_URL = 8_192
 # The GitHub runner documentation lists Azure Blob Storage for artifact transfers.
 # Do not broaden this allowlist without observing and reviewing actual hosted redirects.
 STORAGE_HOST = re.compile(r"[a-z0-9]{3,24}\.blob\.core\.windows\.net")
-TOKEN_FORMAT = re.compile(r"[A-Za-z0-9_-]{20,512}")
+# GitHub completed its stateless installation-token rollout on 2026-10-02.
+# Keep the existing opaque-token boundary and accept only the new ghs_-prefixed
+# three-segment form, with bounded safe ASCII. GitHub, not this syntax check,
+# authenticates the credential; never decode, log or forward it to storage.
+TOKEN_FORMAT = re.compile(
+    r"(?:[A-Za-z0-9_-]{20,512}|"
+    r"(?=ghs_[A-Za-z0-9._-]{36,2044}\Z)"
+    r"ghs_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)"
+)
 
 
 class TransportError(ValueError):

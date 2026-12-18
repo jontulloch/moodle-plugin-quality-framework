@@ -11,12 +11,14 @@ from dependency_osv_archive import BASE
 from dependency_osv_live_smoke import (CONFIRM_ENV, EXPECTED_RUN_ENV, MAX_PAYLOAD, WORKFLOW_PATH, REQUIRED,
                                        SmokeError, approved_run, approved_plan, main)
 from dependency_osv_manifest_gate import (fixture_plan, plan_with_fixture_wrapper, write_fixture_wrapper)
-from dependency_osv_manifest_transport import TOKEN_ENV, download_manifest, fixture_http
+from dependency_osv_manifest_transport import TOKEN_ENV, TOKEN_FORMAT, download_manifest, fixture_http
 from dependency_osv_metadata import REPOSITORY, REPOSITORY_ID, PlanError
 from dependency_osv_selected_archives import retrieve_selected
 from dependency_osv_snapshot import artifact_name
 
 TOKEN = "synthetic_only_not_a_real_credential"
+# Shape/length only; deliberately invented and never a signed credential.
+STATELESS_TOKEN = "ghs_" + "12345_" + "a" * 40 + "." + "b" * 150 + "." + "c" * 330
 
 
 def context(run="101"):
@@ -29,6 +31,21 @@ def context(run="101"):
 
 
 class LiveSmokeTest(unittest.TestCase):
+    def test_token_input_safety_accepts_bounded_new_installation_format(self):
+        self.assertGreater(len(STATELESS_TOKEN), 512)
+        for value in (TOKEN, STATELESS_TOKEN):
+            with self.subTest(kind="synthetic credential"):
+                self.assertIsNotNone(TOKEN_FORMAT.fullmatch(value))
+        for value in (
+            "", "not-a-token", "a" * 513, "ghp_" + STATELESS_TOKEN[4:],
+            STATELESS_TOKEN + ".", STATELESS_TOKEN.replace(".", "..", 1),
+            STATELESS_TOKEN + "a" * 2048, STATELESS_TOKEN + " ",
+            STATELESS_TOKEN + "\r\nheader = \"example: value\"",
+            STATELESS_TOKEN + '"', STATELESS_TOKEN + "\\",
+            STATELESS_TOKEN.replace("a", "/", 1), STATELESS_TOKEN + "é",
+        ):
+            self.assertIsNone(TOKEN_FORMAT.fullmatch(value))
+
     def test_approved_dispatch_requires_confirmation_main_repository_workflow_and_first_attempt(self):
         self.assertEqual("101", approved_run(context()))
         invalid = {"GITHUB_ACTIONS": "false", "GITHUB_REPOSITORY": "other/repo",
@@ -64,7 +81,8 @@ class LiveSmokeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "smoke.json"
             for env in (dict(context(), GITHUB_REF="refs/heads/feature"),
-                        {k: v for k, v in context().items() if k != TOKEN_ENV}):
+                        {k: v for k, v in context().items() if k != TOKEN_ENV},
+                        dict(context(), **{TOKEN_ENV: STATELESS_TOKEN + "\\n"})):
                 with patch.dict(os.environ, env, clear=True), patch("sys.argv", ["smoke", str(output)]), \
                         patch("dependency_osv_live_smoke.public_plan") as resolver, \
                         patch("dependency_osv_live_smoke.download_manifest") as download:
@@ -111,6 +129,12 @@ class LiveSmokeTest(unittest.TestCase):
             self.assertFalse(evidence["liveDatabaseVerified"])
 
     def test_mock_live_shaped_manifest_and_archive_exercise_full_transfer_staging_and_cleanup(self):
+        self._mock_live_transfer(TOKEN)
+
+    def test_mock_live_transfer_with_new_stateless_token_shape(self):
+        self._mock_live_transfer(STATELESS_TOKEN)
+
+    def _mock_live_transfer(self, token):
         # All payloads are tiny, local synthetic fixtures. A live-shaped manifest is
         # constructed only inside this test; no actual token, project record or network.
         now = datetime.now(timezone.utc)
@@ -139,7 +163,8 @@ class LiveSmokeTest(unittest.TestCase):
                 self.assertIn(('url = "' + url + '"\n').encode(), kwargs["stdin_bytes"])
                 self.assertEqual(authenticated, b"Authorization: Bearer " in kwargs["stdin_bytes"])
                 self.assertEqual({"PATH", "HOME"}, set(kwargs["env"]))
-                self.assertNotIn(TOKEN, repr(args))
+                self.assertNotIn(token, repr(args))
+                self.assertEqual(authenticated, token.encode() in kwargs["stdin_bytes"])
                 self.assertNotIn(url, repr(args))
                 if stream:
                     for i in range(0, len(raw), 19):
@@ -151,7 +176,7 @@ class LiveSmokeTest(unittest.TestCase):
                 return download_manifest(*args, **kw, capture_fn=fake)
             def mock_retrieve(*args, **kw):
                 return retrieve_selected(*args, **kw, capture_fn=fake)
-            with patch.dict(os.environ, context(), clear=True), patch("sys.argv", ["smoke", str(output)]), \
+            with patch.dict(os.environ, dict(context(), **{TOKEN_ENV: token}), clear=True), patch("sys.argv", ["smoke", str(output)]), \
                     patch("dependency_osv_live_smoke.public_plan", return_value=plan) as resolver, \
                     patch("dependency_osv_live_smoke.download_manifest", side_effect=mock_download), \
                     patch("dependency_osv_live_smoke.retrieve_selected", side_effect=mock_retrieve):
@@ -173,7 +198,7 @@ class LiveSmokeTest(unittest.TestCase):
             self.assertFalse(evidence["readyForScanning"])
             self.assertEqual(plan["plannedArtifactBytes"], evidence["verifiedArtifactPayloadBytes"])
             self.assertEqual(["Packagist"], [r["ecosystem"] for r in evidence["verifiedArchives"]])
-            self.assertNotIn(TOKEN, output.read_text())
+            self.assertNotIn(token, output.read_text())
             self.assertNotIn("fixturestorage.blob", output.read_text())
 
 
