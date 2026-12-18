@@ -5,11 +5,13 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from datetime import timedelta
 
-from dependency_report import render, ASSURANCE
+from dependency_report import render, ASSURANCE, actions_sample_detail
+from dependency_actions_review import REVIEWED
 from dependency_inventory import classify, tracked, MAX_BYTES
 from dependency_packages import collect_packages
-from dependency_references import collect_references
+from dependency_references import collect_references, extract_references
 from dependency_classification import classify_observations
 from dependency_inventory_validate import validate
 
@@ -83,6 +85,22 @@ class DependencyReportTest(unittest.TestCase):
             (folder / "validation.json").write_text(json.dumps(validation))
             (folder / "inventory.json").write_text("{")
             self.assertEqual("Fail", render(root, checkout, identity)[0])
+
+    def test_direct_actions_sample_presentation(self):
+        refs, _ = extract_references(
+            ".github/workflows/test.yml",
+            "- uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962\n"
+            "- uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803\n")
+        detail = actions_sample_detail(refs, REVIEWED)
+        self.assertIn("Review required", detail)
+        self.assertIn("GHSA-pqwm-q9pv-ph8r", detail)
+        self.assertIn("Release identity reviewed; no advisory sample evaluated", detail)
+        self.assertIn("No match in sample", detail)
+        stale = actions_sample_detail(refs, REVIEWED + timedelta(days=31))
+        self.assertIn("stale or future-dated", stale)
+        self.assertNotIn("GHSA-pqwm-q9pv-ph8r", stale)
+        self.assertIn("Not assessed", stale)
+        self.assertIn("does not establish", actions_sample_detail([], REVIEWED))
 
     def test_duplicate_evidence_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
