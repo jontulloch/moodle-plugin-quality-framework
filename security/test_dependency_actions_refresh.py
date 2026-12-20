@@ -110,6 +110,19 @@ class ActionsRefreshTest(unittest.TestCase):
         for field in env:
             with self.assertRaises(ValueError):
                 refresh.approved(dict(env, **{field: ""}))
+        with self.assertRaises(ValueError):
+            refresh.approved(dict(env, ACTIONS_REFRESH_SCHEDULE=refresh.SCHEDULE))
+        scheduled = dict(env, GITHUB_EVENT_NAME="schedule", ACTIONS_REFRESH_CONFIRMED="false",
+                         ACTIONS_REFRESH_SCHEDULE=refresh.SCHEDULE)
+        refresh.approved(scheduled)
+        for field in scheduled:
+            with self.assertRaises(ValueError):
+                refresh.approved(dict(scheduled, **{field: ""}))
+        for overrides in ({"ACTIONS_REFRESH_SCHEDULE": "0 0 * * *"},
+                          {"ACTIONS_REFRESH_CONFIRMED": "true"}, {"GITHUB_EVENT_NAME": "push"},
+                          {"GITHUB_RUN_ATTEMPT": "2"}, {"GITHUB_REF": "refs/heads/test"}):
+            with self.assertRaises(ValueError):
+                refresh.approved(dict(scheduled, **overrides))
 
 
 if __name__ == "__main__":
