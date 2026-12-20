@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dynamic_report import table
@@ -13,6 +14,7 @@ SECURITY = Path(__file__).resolve().parents[1] / "security"
 sys.path.insert(0, str(SECURITY))
 from dependency_inventory_validate import validate, MAX_ARTIFACT_BYTES
 from dependency_packages import parse_json
+from dependency_actions_review import assess as assess_actions, REVIEWED, MAX_AGE_DAYS
 
 ASSURANCE = "Review required; consistency only, dependency coverage and security unverified"
 REFERENCE_GROUPS = {
@@ -48,6 +50,41 @@ def load(folder, name):
     if len(raw) > MAX_ARTIFACT_BYTES:
         raise ValueError("Oversized evidence")
     return parse_json(raw.decode("utf-8"))
+
+
+def actions_sample_detail(references, today=None):
+    """Render only local, dated sample evidence; never award a vulnerability pass."""
+    today = today or datetime.now(timezone.utc).date()
+    observations = assess_actions(references, today)
+    if not observations:
+        return ("<h3>Direct GitHub Actions advisory sample</h3>"
+                "<p>No supported Action or local-workflow candidates were observed. "
+                "This does not establish that none are used.</p>")
+    counts = Counter(row["assessment"] for row in observations)
+    grouped = Counter()
+    for row in observations:
+        release = row["reviewedRelease"]["version"] if row["reviewedRelease"] else "Unverified"
+        explanation = row.get("reason") or "Reviewed advisory IDs: " + ", ".join(row["reviewedAdvisoryIds"])
+        if row["matchedAdvisories"]:
+            explanation = "Investigate: " + ", ".join(x["id"] for x in row["matchedAdvisories"])
+        grouped[(row["name"], release, row["assessment"], explanation)] += 1
+    fresh = 0 <= (today - REVIEWED).days <= MAX_AGE_DAYS
+    return ("<h3>Direct GitHub Actions advisory sample</h3>"
+            "<p><strong>Review required.</strong> A verified release is not proof of security. "
+            "Only the selected locally reviewed advisory ranges are compared; live public refresh, "
+            "transitive dependencies, workflow configuration and runtime security are separate.</p>"
+            f"<p>Catalogue reviewed: {REVIEWED.isoformat()}; "
+            f"{'within review window' if fresh else 'stale or future-dated'}. "
+            "Counts are workflow declarations, not unique packages or executed jobs.</p>"
+            + table(("Result", "Occurrences", "What to do"),
+                    [("Advisory matched in sample", str(counts["Advisory matched in sample"]),
+                      "Investigate the advisory and affected reference."),
+                     ("No match in sample", str(counts["No match in sample"]),
+                      "No match in the reviewed ranges only; expand coverage."),
+                     ("Not assessed", str(counts["Not assessed"]),
+                      "Verify identity, refresh evidence or assess additional advisories.")])
+            + table(("Dependency", "Reviewed release", "Result", "Evidence / limitation", "Occurrences"),
+                    [(*key, str(n)) for key, n in sorted(grouped.items())]))
 
 
 def render(root, checkout, identity):
@@ -104,7 +141,8 @@ def render(root, checkout, identity):
               + table(("Coverage measure", "Count"), [(label, str(coverage[key]) if verified else "Not verified")
                                                       for key, label in METRICS.items()]))
     if verified:
-        grouped = [(label, str(sum(reference_counts[kind] for kind in kinds)), "Not assessed")
+        grouped = [(label, str(sum(reference_counts[kind] for kind in kinds)),
+                    "Partial sample below" if "github-action" in kinds else "Not assessed")
                    for label, kinds in REFERENCE_GROUPS.items()]
         known = set().union(*REFERENCE_GROUPS.values())
         other = sum(count for kind, count in reference_counts.items() if kind not in known)
@@ -114,6 +152,11 @@ def render(root, checkout, identity):
                    "<p>Literal candidates only. A declared range, commit or tag is not proof of the resolved version. "
                    "Moodle module versions and conditionally selected CI dependencies require separate assessment.</p>"
                    + table(("Reference type", "Observations", "Vulnerability assessment"), grouped))
+        try:
+            detail += actions_sample_detail(inventory["references"])
+        except (ValueError, TypeError, KeyError):
+            detail += ("<h3>Direct GitHub Actions advisory sample</h3>"
+                       "<p>Not assessed: local sample could not be evaluated. Review required.</p>")
         detail += ("<p><a href='dependency-inventory/inventory.json'>Dependency inventory JSON</a> · "
                    "<a href='dependency-inventory/validation.json'>Inventory validation JSON</a></p>")
     summary = ("Inventory consistency: " + consistency + ". Dependency assurance: Review required. "
