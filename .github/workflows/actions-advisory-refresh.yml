@@ -1,5 +1,7 @@
 name: Fixed public Actions advisory refresh
 on:
+  schedule:
+    - cron: '37 7 * * 1'
   workflow_dispatch:
     inputs:
       confirm_public_refresh:
@@ -17,9 +19,9 @@ jobs:
       github.repository == 'jontulloch/moodle-plugin-quality-framework' &&
       github.repository_id == '1483418602' &&
       github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' &&
       github.run_attempt == '1' &&
-      inputs.confirm_public_refresh
+      ((github.event_name == 'workflow_dispatch' && inputs.confirm_public_refresh) ||
+      (github.event_name == 'schedule' && github.event.schedule == '37 7 * * 1'))
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     permissions:
@@ -30,7 +32,8 @@ jobs:
           persist-credentials: false
       - name: Refresh fixed public release identities and reviewed advisory queries
         env:
-          ACTIONS_REFRESH_CONFIRMED: ${{ inputs.confirm_public_refresh }}
+          ACTIONS_REFRESH_CONFIRMED: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_public_refresh }}
+          ACTIONS_REFRESH_SCHEDULE: ${{ github.event.schedule || '' }}
         run: python3 security/dependency_actions_refresh.py actions-refresh-evidence/result.json
       - name: Publish readable refresh summary
         if: always()
@@ -46,5 +49,5 @@ jobs:
           path: |
             actions-refresh-evidence/result.json
             actions-refresh-evidence/actions-refresh-summary.md
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: error
