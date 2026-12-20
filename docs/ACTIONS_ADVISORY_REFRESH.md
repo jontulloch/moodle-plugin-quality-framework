@@ -48,3 +48,14 @@ offline cases. No real network calls were made in local regression tests.
 After the scheduled pilot is observed: connect fresh results to actual reference inventory with explicit
 timestamps and scope; preserve missing or stale evidence as Review required.
 Do not send non-allowlisted dependency identities to the advisory API.
+
+## Missed or incomplete refreshes
+
+A queued run with no job is not evidence of a completed query. If a run remains
+queued, inspect its status and job list before taking any recovery action. Do not
+submit another dispatch while the original is queued or active; if cancellation
+is unavailable, retain the pending run and investigate the queue. If a run has
+ended unsuccessfully, diagnose the reason and budget before considering a fresh,
+explicitly confirmed first-attempt dispatch. Do not retry an old attempt or
+interpret missing, expired or stale evidence as a no-match result. The next
+weekly run does not establish that a missed earlier refresh succeeded.
