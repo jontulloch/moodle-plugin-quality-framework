@@ -1,4 +1,4 @@
-"""Opt-in fixed-public GitHub Actions advisory refresh, never executes targets."""
+"""Bounded fixed-public GitHub Actions advisory refresh, never executes targets."""
 import argparse
 import json
 import os
@@ -17,6 +17,7 @@ REPO = "jontulloch/moodle-plugin-quality-framework"
 WORKFLOW = ".github/workflows/actions-advisory-refresh.yml"
 API = "https://api.github.com"
 MAX_BODY = 262144
+SCHEDULE = "37 7 * * 1"
 CONTROL = ("actions/download-artifact", "4.1.2")
 CONTROL_ID = "GHSA-cxww-7g56-2vh6"
 SCOPE = "Fixed public release identity and reviewed non-withdrawn non-malware advisory queries"
@@ -41,13 +42,17 @@ def allowed_urls():
 def approved(env):
     fields = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": REPO,
               "GITHUB_REPOSITORY_ID": "1483418602", "GITHUB_REF": "refs/heads/main",
-              "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ATTEMPT": "1",
-              "GITHUB_WORKFLOW_REF": REPO + "/" + WORKFLOW + "@refs/heads/main",
-              "ACTIONS_REFRESH_CONFIRMED": "true"}
-    if (any(env.get(k) != v for k, v in fields.items()) or
+              "GITHUB_RUN_ATTEMPT": "1",
+              "GITHUB_WORKFLOW_REF": REPO + "/" + WORKFLOW + "@refs/heads/main"}
+    event = env.get("GITHUB_EVENT_NAME")
+    schedule = env.get("ACTIONS_REFRESH_SCHEDULE", "")
+    confirmed = env.get("ACTIONS_REFRESH_CONFIRMED")
+    allowed_event = ((event == "workflow_dispatch" and confirmed == "true" and schedule == "") or
+                     (event == "schedule" and confirmed == "false" and schedule == SCHEDULE))
+    if (not allowed_event or any(env.get(k) != v for k, v in fields.items()) or
             not re.fullmatch(r"[a-f0-9]{40}", env.get("GITHUB_SHA", "")) or
             not re.fullmatch(r"[1-9][0-9]{0,19}", env.get("GITHUB_RUN_ID", ""))):
-        raise ValueError("Unapproved dispatch")
+        raise ValueError("Unapproved refresh trigger")
 
 
 def decode_response(raw):
@@ -195,7 +200,8 @@ def main():
     report = {"schemaVersion": 1, "scope": SCOPE, "status": "Unavailable",
               "completeAdvisoryCoverage": False, "deploymentVerified": False, "observations": [],
               "positiveControlVerified": False, "transfers": [], "testedRevision": os.getenv("GITHUB_SHA", ""),
-              "runId": os.getenv("GITHUB_RUN_ID", ""), "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", "")}
+              "runId": os.getenv("GITHUB_RUN_ID", ""), "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""),
+              "trigger": os.getenv("GITHUB_EVENT_NAME", "")}
     try:
         approved(os.environ)
         with tempfile.TemporaryDirectory(prefix="actions-refresh-") as temp:
