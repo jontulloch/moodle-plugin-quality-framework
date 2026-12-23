@@ -1,5 +1,7 @@
 """Offline metadata and scope tests."""
 import base64
+import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -67,6 +69,55 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(set(capture.call_args.kwargs["env"]), {"PATH", "HOME"})
         with self.assertRaises(ValueError):
             t.request(p.ARCHIVE, head=True)
+
+    @patch.object(p, "capture")
+    def test_failure_diagnostics_do_not_emit_response(self, capture):
+        t = p.Transport(Path("/tmp"))
+        capture.return_value = (b"HTTP/2 200\r\nContent-Type: application/json\r\nLink: private-value\r\n\r\n{}", b"private-value", 0, {"stdoutBytes": 80})
+        with self.assertRaisesRegex(p.PreflightError, "^response_scope$"):
+            t.request(p.METADATA)
+        self.assertEqual(t.records[0]["request"], "registry_metadata")
+        self.assertFalse(t.records[0]["completed"])
+        self.assertTrue(t.records[0]["headerEvidence"]["linkPresent"])
+        self.assertNotIn("private-value", json.dumps(t.records))
+
+    @patch.object(p, "capture")
+    def test_head_failure_keeps_prior_metadata_request(self, capture):
+        t = p.Transport(Path("/tmp"))
+        capture.side_effect = [
+            (b"HTTP/2 200\r\nContent-Type: application/json\r\n\r\n" + json.dumps(metadata()).encode(), b"", 0, {}),
+            (b"HTTP/2 200\r\nContent-Type: application/octet-stream\r\n\r\n", b"", 0, {}),
+        ]
+        with self.assertRaisesRegex(p.PreflightError, "^head_size_unavailable$"):
+            p.collect(t)
+        self.assertTrue(t.records[0]["completed"])
+        self.assertFalse(t.records[1]["completed"])
+        self.assertFalse(t.records[1]["headerEvidence"]["contentLengthPresent"])
+        self.assertEqual(t.records[1]["request"], "archive_head")
+
+    @patch.object(p, "capture")
+    def test_curl_exit_code_and_no_retry(self, capture):
+        t = p.Transport(Path("/tmp"))
+        capture.return_value = (b"", b"private-value", 22, {})
+        with self.assertRaisesRegex(p.PreflightError, "^curl_failed$"):
+            p.collect(t)
+        self.assertEqual(t.records[0]["curlExitCode"], 22)
+        self.assertEqual(capture.call_count, 1)
+        self.assertNotIn("private-value", json.dumps(t.records))
+
+    @patch.object(p, "capture")
+    def test_failed_dispatch_never_contacts_registry(self, capture):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "result.json"
+            with patch.object(p.os, "environ", {}), patch("sys.argv", ["probe", str(output)]):
+                self.assertEqual(p.main(), 1)
+            report = json.loads(output.read_text())
+        self.assertEqual(report["failureCode"], "dispatch_rejected")
+        self.assertFalse(report["downloadAuthorized"])
+        self.assertFalse(report["verifierTrusted"])
+        self.assertFalse(report["dispatchApproved"])
+        self.assertEqual(report["requests"], [])
+        capture.assert_not_called()
 
     def test_dispatch_guard(self):
         env = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": p.REPO,
