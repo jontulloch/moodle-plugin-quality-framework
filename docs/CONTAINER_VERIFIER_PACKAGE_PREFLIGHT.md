@@ -42,3 +42,7 @@ package integrity, compatibility or safety. Require independent provenance,
 complete dependency/advisory review and exact API and isolation validation
 before proposing controlled acquisition or verification. No download or
 scanner execution authorization.
+
+## First live metadata attempt
+
+[Run 51389927176](https://github.com/jontulloch/moodle-plugin-quality-framework/actions/runs/51389927176) returned Unavailable on 23 December 2026. No size or metadata was accepted. All authorization and verification flags remained false. The original report was insufficient to distinguish a guard, transport, HTTP response, candidate identity or HEAD size failure. The diagnostic revision adds fixed reason codes, request completion, curl exit code, capture counts and limited header-presence indicators; it does not log response bodies, arbitrary header values or credentials. The exact request scope, parsing rules, limits, and manual first-attempt-only guard remain unchanged. Do not retry the old run or download the package. A fresh confirmed run after CI and merge can establish the cause, not approve the verifier.
