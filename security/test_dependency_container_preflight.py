@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import dependency_container_preflight as p
-from dependency_container_scan_plan import ASSETS
+from dependency_container_scan_plan import ASSETS, DB_CAP
 
 NOW = datetime(2026, 12, 23, 12, tzinfo=timezone.utc)
 
@@ -52,9 +52,18 @@ class PreflightTests(unittest.TestCase):
         self.assertFalse(result["planning"]["readyForScanning"])
         self.assertEqual(result["planning"]["vulnerabilityAssessment"], "Not assessed")
 
+    def test_observed_database_size_fits_revised_plan(self):
+        result = p.collect(Fake(fixture(), 241_386_685), NOW)
+        self.assertEqual(result["archiveHeadBytes"], 241_386_685)
+        self.assertEqual(result["planning"]["status"], "Within proposed budget")
+        self.assertEqual(result["planning"]["plannedMaximumBytes"], 384_075_988)
+        self.assertFalse(result["planning"]["downloadAuthorized"])
+        self.assertFalse(result["planning"]["readyForScanning"])
+        self.assertEqual(result["planning"]["vulnerabilityAssessment"], "Not assessed")
+
     def test_budget_exceeded_still_not_authorized(self):
-        result = p.collect(Fake(fixture(), 200_000_001), NOW)
-        self.assertEqual(result["archiveHeadBytes"], 200_000_001)
+        result = p.collect(Fake(fixture(), DB_CAP + 1), NOW)
+        self.assertEqual(result["archiveHeadBytes"], DB_CAP + 1)
         self.assertEqual(result["planning"]["status"], "Not assessed")
         self.assertFalse(result["planning"]["downloadAuthorized"])
 

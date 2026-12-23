@@ -77,42 +77,49 @@ inconsistent inputs.
 
 The [public DB listing](https://grype.anchore.io/databases/v6/latest.json)
 on 23 December returned an active v6.1.11 listing built 06:20:21 UTC with a
-checksum and relative archive basename, but **no archive size**. A future
-bounded metadata-only preflight must establish that size independently,
-validate the exact release's supported DB schema and permitted origin,
-and inspect redirects without following unapproved destinations. Do not
-download the database merely to discover its size. The current real-data
-planning status is therefore Review required; no acquisition is authorized.
+checksum and relative archive basename, but **no archive size**. The later [metadata-only preflight run](https://github.com/jontulloch/moodle-plugin-quality-framework/actions/runs/51375531655)
+on 23 December completed and reported an archive Content-Length of 241,386,685
+bytes, above the original 200,000,000-byte DB cap. No archive was downloaded.
+This is a publisher size assertion, not measured transfer or verified archive
+integrity. The source-level schema check matched; binary signature and runtime
+compatibility remain unverified. The revised planning limits below were
+explicitly approved following that result. Recheck fresh metadata before any
+acquisition proposal; no acquisition is authorized.
 
-Provisional payload caps, in decimal bytes, for a future explicitly bounded
+Approved revised planning payload caps, in decimal bytes, for a future explicitly bounded
 one-image pilot:
 
 | Component | Limit |
 |---|---:|
 | Declared compressed image layers | 120,000,000 |
 | Candidate scanner and verification assets | 40,000,000 |
-| Compressed advisory DB | 200,000,000 |
+| Compressed advisory DB | 250,000,000 |
 | Other metadata and verification overhead | 5,000,000 |
-| Aggregate | 350,000,000 |
+| Aggregate | 400,000,000 |
 
 The image plus the three Grype assets account for 137,689,303 declared
-bytes. Caps are ceilings, not an estimate or approval to spend that budget.
+bytes. With the observed DB size and the 5,000,000-byte overhead allowance,
+the estimated total is 384,075,988 bytes. The separate aggregate ceiling
+continues to apply even though individual ceilings sum to 415,000,000 bytes.
+Caps are ceilings, not an estimate or approval to spend that budget.
 A future runner must enforce per-transfer and total bytes while streaming,
 bound decompressed bytes, file count, time, memory and disk usage, and
 account for verifier acquisition within the overhead or revise the plan
 explicitly before downloading. No retries or additional image selection.
-A size over the cap is Review required, not a reason to relax the cap.
+A size over the cap remains Not assessed; missing size is Review required.
+No automatic increases, retries or truncation of the advisory database.
 The planning function can report Within proposed budget only when supplied
 metadata and independent size satisfy the proposed limits; it still always
 reports downloadAuthorized=false, scannerExecuted=false,
 readyForScanning=false and vulnerabilityAssessment=Not assessed.
 Neither metadata input authenticity nor compatibility is established by
-this calculator. Test data uses synthetic sizes and no network.
+this calculator. Offline tests use synthetic metadata plus the historical reported size; no network.
 
 ## Next increments
 
-1. Verify exact scanner release provenance, DB compatibility and approved
-   source/size metadata using bounded read-only requests. Stop if not validated.
+1. Repeat bounded source/size metadata checks under the revised planning
+   limits. Verify the exact scanner release provenance and DB compatibility
+   separately. Stop if not validated.
 2. Separately stage one public image by exact platform digest, binary and
    verified DB archive with strict transfer/extraction limits; do not use
    Docker runtime, execute image code or access credentials.
@@ -125,6 +132,6 @@ this calculator. Test data uses synthetic sizes and no network.
    Integrate scoped and dated evidence into the consolidated report only
    after validated end-to-end evidence. Missing/stale results stay Review required.
 
-Seven offline regression methods verify fixed release/image identity,
+Nine offline regression methods verify fixed release/image identity,
 missing size, mismatched assets, invalid DB paths, stale metadata and
 budget handling. No production or private plugin input and no new gate.

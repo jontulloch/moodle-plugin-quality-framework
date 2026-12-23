@@ -25,9 +25,9 @@ ASSETS = {
 }
 IMAGE_CAP = 120_000_000
 TOOL_CAP = 40_000_000
-DB_CAP = 200_000_000
+DB_CAP = 250_000_000
 OTHER_CAP = 5_000_000
-TOTAL_CAP = 350_000_000
+TOTAL_CAP = 400_000_000
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
 SCHEMA = re.compile(r"v6\.[0-9]{1,3}\.[0-9]{1,3}")
 DB_PATH = re.compile(r"vulnerability-db_(v6\.[0-9]{1,3}\.[0-9]{1,3})_"
