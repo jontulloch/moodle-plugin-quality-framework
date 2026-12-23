@@ -34,13 +34,17 @@ independently measured transfer or archive integrity.
 ## Interpretation and next gate
 
 A completed metadata workflow means metadata was collected, not that the
-container is safe. The offline budget remains 120 MB for image layers, 40 MB for
-tool assets, 200 MB for the compressed database and 5 MB overhead, with a
-350 MB aggregate ceiling (decimal bytes). A missing or excessive size blocks
+container is safe. The approved revised offline budget is 120 MB for image layers, 40 MB for
+tool assets, 250 MB for the compressed database and 5 MB overhead, with a
+400 MB aggregate ceiling (decimal bytes). A missing or excessive size blocks
 planning. Even an in-budget plan does not authorize execution or downloads.
 
-After review and passing CI, merge the preflight and perform one explicitly
-confirmed manual dispatch. Review the evidence before any further proposal.
+The [first live metadata-only run](https://github.com/jontulloch/moodle-plugin-quality-framework/actions/runs/51375531655)
+completed on 23 December 2026. It reported 241,386,685 bytes for the database,
+which exceeded the original 200 MB DB cap. The revised caps were explicitly
+approved following review. The historical result is not retroactively changed.
+Repeat the manual preflight after CI and merge to establish fresh evidence
+under the revised planning limits. No automatic retries or cap increases.
 Binary signature/identity, checksum and actual archive integrity, runtime
 compatibility and isolation remain unverified. Any actual acquisition requires
 a separately reviewed bounded workflow. No changes to Moodle plugins or
