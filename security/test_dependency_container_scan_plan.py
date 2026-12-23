@@ -1,6 +1,7 @@
 """Offline tests; no live downloads/scanner execution."""
 import copy
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 import dependency_container_scan_plan as p
 
@@ -29,6 +30,30 @@ class ContainerPlanTest(unittest.TestCase):
         r = p.plan(p.IMAGE, release(), DB, 180_000_000, NOW)
         self.assertEqual(r["status"], "Within proposed budget")
         self.assertEqual(r["plannedMaximumBytes"], 322_689_303)
+        self.check_no_assurance(r)
+
+    def test_approved_budget_and_observed_size(self):
+        self.assertEqual((p.IMAGE_CAP, p.TOOL_CAP, p.DB_CAP, p.OTHER_CAP, p.TOTAL_CAP),
+                         (120_000_000, 40_000_000, 250_000_000, 5_000_000, 400_000_000))
+        # HEAD Content-Length from the 23 December metadata-only run.
+        r = p.plan(p.IMAGE, release(), DB, 241_386_685, NOW)
+        self.assertEqual(r["status"], "Within proposed budget")
+        self.assertEqual(r["plannedMaximumBytes"], 384_075_988)
+        self.check_no_assurance(r)
+        r = p.plan(p.IMAGE, release(), DB, 250_000_000, NOW)
+        self.assertEqual(r["status"], "Within proposed budget")
+        self.assertEqual(r["plannedMaximumBytes"], 392_689_303)
+        self.check_no_assurance(r)
+        r = p.plan(p.IMAGE, release(), DB, 250_000_001, NOW)
+        self.assertEqual(r["status"], "Not assessed")
+        self.check_no_assurance(r)
+
+    def test_aggregate_guard_independent_of_component_caps(self):
+        # The fixed image/tool sizes cannot exceed the aggregate on their own.
+        # Lower the aggregate in this offline test to exercise the separate gate.
+        with patch.object(p, "TOTAL_CAP", 384_075_987):
+            r = p.plan(p.IMAGE, release(), DB, 241_386_685, NOW)
+        self.assertEqual(r["status"], "Not assessed")
         self.check_no_assurance(r)
 
     def test_missing_database_size(self):
