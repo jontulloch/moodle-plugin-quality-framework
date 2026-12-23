@@ -38,7 +38,7 @@ def approved(env):
         raise ValueError("Unapproved dispatch")
 
 
-def parse(raw, head=False):
+def parse(raw, head=False, head_types=("application/zstd", "application/x-zstd", "application/octet-stream")):
     if not isinstance(raw, bytes) or not 0 < len(raw) <= (MAX_HEAD if head else MAX_GET):
         raise ValueError("Metadata response outside budget")
     header, sep, body = raw.partition(b"\r\n\r\n")
@@ -63,8 +63,7 @@ def parse(raw, head=False):
         raise ValueError("Invalid content length")
     kind = fields.get("content-type", "").split(";")[0].strip().lower()
     if head:
-        if body or length is None or "transfer-encoding" in fields or kind not in (
-                "application/zstd", "application/x-zstd", "application/octet-stream"):
+        if body or length is None or "transfer-encoding" in fields or kind not in head_types:
             raise ValueError("Archive size unavailable from unambiguous HEAD")
         size = int(length)
         if size <= 0:
