@@ -59,6 +59,45 @@ class CredentialsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, reason):
                 p.registry_signature(data)
 
+    def test_signature_inventory_bounded_and_filtered(self):
+        data, _ = signed()
+        sig = data["dist"]["signatures"][0]
+        other = "SHA256:" + base64.b64encode(b"x" * 32).decode().rstrip("=")
+        data["dist"]["signatures"] = [sig, sig, {"keyid": other, "sig": "not reported"},
+                                      {"keyid": "untrusted text\n"}, {"keyid": "SHA256:" + "B" * 43}]
+        row = p.signature_inventory(data)
+        self.assertEqual(row["signatureCount"], 5)
+        self.assertEqual(row["reviewedKeyMatchCount"], 2)
+        self.assertEqual(row["invalidKeyIdCount"], 2)
+        self.assertEqual(row["reportedKeyIds"], sorted([other, p.KEY_ID]))
+        self.assertNotIn("untrusted", json.dumps(row))
+        self.assertNotIn("not reported", json.dumps(row))
+        for rows in (None, [], [sig] * 9, "invalid"):
+            data["dist"]["signatures"] = rows
+            self.assertEqual(p.signature_inventory(data), {"inventoryAvailable": False})
+
+    @patch.object(p, "runtime")
+    @patch.object(p.metadata.Transport, "request")
+    def test_unreviewed_key_remains_unavailable_with_inventory(self, request, runtime):
+        data, _ = signed()
+        other = "SHA256:" + base64.b64encode(b"y" * 32).decode().rstrip("=")
+        data["dist"]["signatures"][0]["keyid"] = other
+        request.return_value = data
+        runtime.return_value = {"available": True, "declaredRequirementMet": True}
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "result.json"
+            with patch.object(p, "approved"), patch("sys.argv", ["probe", str(file)]):
+                self.assertEqual(p.main(), 1)
+            report = json.loads(file.read_text())
+        request.assert_called_once_with(p.metadata.METADATA)
+        self.assertEqual(report["failureCode"], "reviewed_key_signature_unavailable")
+        self.assertEqual(report["registrySignatureInventory"]["reportedKeyIds"], [other])
+        self.assertEqual(report["registrySignatureInventory"]["reviewedKeyMatchCount"], 0)
+        for field in ("registrySignatureMatchesReviewedCorepackKey", "registryTrustAnchorAuthenticated",
+                      "publisherSignatureVerified", "archiveIntegrityVerified", "runtimeCompatibilityVerified",
+                      "downloadAuthorized", "verifierTrusted", "scannerExecuted"):
+            self.assertFalse(report[field])
+
     def test_attestation_not_followed_or_asserted(self):
         data, _ = signed()
         self.assertFalse(p.attestation_marker(data)["attestationMetadataPresent"])
