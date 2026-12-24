@@ -52,3 +52,32 @@ scanner execution authorization.
 The [diagnostic run 51398945829](https://github.com/jontulloch/moodle-plugin-quality-framework/actions/runs/51398945829) confirmed valid fixed package metadata and a successful archive HEAD with no Content-Length. It therefore stopped with head_size_unavailable; no archive contents were retrieved. Do not rerun that HEAD-only workflow expecting different evidence.
 
 The maintainer approved a separate narrow range investigation. The old workflow remains unchanged. The new manual workflow on main requires explicit confirmation, first attempt, exact repository and workflow identity. It checks curl >=8.4.0 before any outbound request because [curl's documented maximum file size](https://curl.se/docs/manpage.html#--max-filesize) is enforced during transfer of unknown-length responses starting at that release. It repeats the fixed metadata GET and identity checks, then permits one GET to the exact archive with Range: bytes=0-0, maximum body size one byte and bounded captured headers/output/time. No retries, redirects, proxy, credentials, compression or package files. Require HTTP 206, one byte with Content-Length 1, identity encoding, recognized archive type and an unambiguous Content-Range bytes 0-0/TOTAL; otherwise stop. A server can ignore Range ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#section-14)), so do not claim a strict one-byte wire quota: transport buffering may receive more before abort. No package contents are stored in files, logs or artifacts; the transient response is discarded. Only the claimed total, bounded aggregate capture counts and fixed diagnostic codes are recorded. The 5 MB other cap and 400 MB overall cap are unchanged. Neither a successful range response nor the approved probe grants full acquisition, installation, trust or execution approval. Compatibility, provenance, complete cost and vulnerability status remain unverified.
+
+## Live range result: package alone fits, security review still required
+
+[Run 51629271964](https://github.com/jontulloch/moodle-plugin-quality-framework/actions/runs/51629271964) completed successfully on 24 December 2026, main revision `dabc8ee7d72a04dfbffec6e9bd185d37236d1c7f`. Both fixed requests completed, curl size limit supported, one accepted archive payload byte (735 captured stdout bytes including headers) and 68,229 captured metadata stdout bytes including headers. The registry advertised 3,072,353 compressed archive bytes: 61.45% of the 5,000,000-byte overhead allowance, leaving 1,927,647 bytes before any other overhead. This is a server-reported length, not a measured full download. The metadata SRI was `sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q==`; it is a registry claim and not independently authenticated. No full archive was acquired, no verifier or scanner executed. The status was Review required; all authorization and assurance flags remain false.
+
+### Source-level candidate review
+
+The `npm/cli` tag `v12.2.3` package manifests were rechecked on 24 December 2026. They declare:
+
+| Package | Observed source version |
+| --- | --- |
+| npm | 12.2.3 |
+| sigstore | 5.0.0 |
+| @sigstore/verify | 4.1.0 |
+| @sigstore/core | 4.0.1 |
+| @sigstore/bundle | 5.0.0 |
+| @sigstore/tuf | 5.0.0 |
+| @sigstore/sign | 5.0.0 |
+| @sigstore/protobuf-specs | 0.5.1 |
+
+The [npm manifest](https://github.com/npm/cli/blob/v12.2.3/package.json) and the main Sigstore package manifests require Node ^22.22.2 || ^24.15.0 || >=26.0.0; the earlier runner inventory did not establish the Node version. The `@sigstore/verify` source manifest lists three direct dependencies (bundle, core, protobuf-specs); this is not a complete inventory of the archive or of nested dependencies. No candidate source binaries or package archives have been acquired or executed.
+
+### Next acceptance gates (not yet satisfied)
+
+1. Observe the actual runner's Node version and supported crypto APIs without executing the candidate. No runtime download or global npm changes allowed; if incompatible, revisit the option and total cost.
+2. Obtain fixed public metadata for the candidate's registry signature and, if present, publisher provenance. [npm documents registry signatures](https://docs.npmjs.com/cli/audit.html/#audit-signatures) over `name@version:integrity` and [separate provenance attestations](https://docs.npmjs.com/viewing-package-provenance/). Independently establish and pin the registry trust anchor and verify the signature using already-reviewed tooling; registry signing alone is not independent publisher provenance. Check the attestation's exact source commit, workflow identity, issuer, digest and trust chain, without relying on the as-yet-untrusted proposed verifier. Do not invoke npm install/ci or npm audit signatures in this research phase.
+3. Review the exact bundled dependency versions, licenses, advisory status, applicable fixes, API behavior and the release's expected signing identity. The fixed version of the previously identified advisory is necessary but not sufficient. Source manifests do not prove archive contents; reconcile any independently authenticated package against source and complete dependency inventory before executing it.
+4. Account for trust metadata, runtime if needed, and all other payloads in the existing caps. Reassess freshness of database metadata before any future acquisition. Do not assume that the remaining 1,927,647 bytes cover trust material or runtime.
+5. Obtain separate approval for a bounded acquisition-only trial once these gates and the isolation design are reviewed; validate digest and publisher evidence before any candidate execution. No actual Grype or container execution until the separate signature and isolation controls are demonstrated.
