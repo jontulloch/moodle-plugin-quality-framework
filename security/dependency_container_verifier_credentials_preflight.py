@@ -132,6 +132,43 @@ def registry_signature(data):
             "keyDerSha256": hashlib.sha256(der).hexdigest()}
 
 
+def duplicate_signature_evidence(data):
+    """Compare precisely two reviewed-key rows without altering the gate."""
+    rows = data["dist"].get("signatures")
+    if not isinstance(rows, list) or len(rows) != 2 or any(
+            not isinstance(row, dict) or row.get("keyid") != KEY_ID for row in rows):
+        return {"applicable": False}
+    evidence = {"applicable": True, "comparison": "Unavailable",
+                "validCount": 0, "invalidCount": 0, "malformedCount": 0,
+                "unavailableCount": 0}
+    decoded = []
+    for row in rows:
+        try:
+            signature = strict_base64(row.get("sig"))
+            if not 8 <= len(signature) <= 80:
+                raise metadata.PreflightError("signature_format")
+        except metadata.PreflightError:
+            evidence["malformedCount"] += 1
+            continue
+        decoded.append(signature)
+        # Reuse the exact existing cryptographic check on a diagnostic copy
+        # of each row. Never pass its assurance fields to the outer report.
+        diagnostic = {**data, "dist": {**data["dist"], "signatures": [row]}}
+        try:
+            registry_signature(diagnostic)
+            evidence["validCount"] += 1
+        except metadata.PreflightError as exc:
+            if str(exc) == "registry_signature_mismatch":
+                evidence["invalidCount"] += 1
+            else:
+                evidence["unavailableCount"] += 1
+        except (ImportError, OSError, ValueError, TypeError, AttributeError, RuntimeError):
+            evidence["unavailableCount"] += 1
+    if len(decoded) == 2:
+        evidence["comparison"] = "Identical" if decoded[0] == decoded[1] else "Distinct"
+    return evidence
+
+
 def attestation_marker(data):
     # Metadata claim only. Never follow any URL supplied by an external response.
     row = data["dist"].get("attestations")
@@ -166,7 +203,12 @@ def main():
                 raise metadata.PreflightError("observed_integrity_changed")
             report.update(attestation_marker(data))
             report["registrySignatureInventory"] = signature_inventory(data)
-            report.update(registry_signature(data))
+            try:
+                report.update(registry_signature(data))
+            except metadata.PreflightError as exc:
+                if str(exc) == "reviewed_key_signature_unavailable":
+                    report["duplicateSignatureEvidence"] = duplicate_signature_evidence(data)
+                raise  # Preserve the original fail-closed decision.
         report["status"] = "Review required"
     except metadata.PreflightError as exc:
         report["failureCode"] = str(exc)
