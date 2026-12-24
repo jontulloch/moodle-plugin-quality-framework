@@ -11,8 +11,8 @@ from cryptography.hazmat.primitives.asymmetric import ec
 import dependency_container_verifier_credentials_preflight as p
 
 
-def signed():
-    key = ec.generate_private_key(ec.SECP256R1())
+def signed(key=None):
+    key = key if key is not None else ec.generate_private_key(ec.SECP256R1())
     der = key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
     signature = key.sign(("npm@" + p.metadata.VERSION + ":" + p.EXPECTED_SRI).encode("ascii"),
                          ec.ECDSA(hashes.SHA256()))
@@ -93,6 +93,68 @@ class CredentialsTests(unittest.TestCase):
         self.assertEqual(report["failureCode"], "reviewed_key_signature_unavailable")
         self.assertEqual(report["registrySignatureInventory"]["reportedKeyIds"], [other])
         self.assertEqual(report["registrySignatureInventory"]["reviewedKeyMatchCount"], 0)
+        for field in ("registrySignatureMatchesReviewedCorepackKey", "registryTrustAnchorAuthenticated",
+                      "publisherSignatureVerified", "archiveIntegrityVerified", "runtimeCompatibilityVerified",
+                      "downloadAuthorized", "verifierTrusted", "scannerExecuted"):
+            self.assertFalse(report[field])
+
+    def test_duplicate_signature_evidence_identical_and_distinct(self):
+        private = ec.generate_private_key(ec.SECP256R1())
+        data, key = signed(private)
+        first = data["dist"]["signatures"][0]
+        second = signed(private)[0]["dist"]["signatures"][0]
+        with patch.object(p, "KEY", key):
+            for rows, comparison in (([first, first], "Identical"), ([first, second], "Distinct")):
+                data["dist"]["signatures"] = rows
+                result = p.duplicate_signature_evidence(data)
+                self.assertEqual(result["comparison"], comparison)
+                self.assertEqual(result["validCount"], 2)
+                self.assertEqual(result["invalidCount"], 0)
+                self.assertNotIn(first["sig"], json.dumps(result))
+                with self.assertRaisesRegex(ValueError, "reviewed_key_signature_unavailable"):
+                    p.registry_signature(data)
+
+    def test_duplicate_signature_evidence_invalid_malformed_unavailable(self):
+        data, key = signed()
+        first = data["dist"]["signatures"][0]
+        wrong = signed()[0]["dist"]["signatures"][0]
+        with patch.object(p, "KEY", key):
+            data["dist"]["signatures"] = [first, wrong]
+            result = p.duplicate_signature_evidence(data)
+            self.assertEqual(result["comparison"], "Distinct")
+            self.assertEqual(result["validCount"], 1)
+            self.assertEqual(result["invalidCount"], 1)
+            data["dist"]["signatures"] = [first, {**first, "sig": "bad"}]
+            result = p.duplicate_signature_evidence(data)
+            self.assertEqual(result["comparison"], "Unavailable")
+            self.assertEqual(result["malformedCount"], 1)
+            self.assertEqual(result["validCount"], 1)
+        data["dist"]["signatures"] = [first, first]
+        with patch.object(p, "registry_signature", side_effect=ImportError):
+            result = p.duplicate_signature_evidence(data)
+            self.assertEqual(result["comparison"], "Identical")
+            self.assertEqual(result["unavailableCount"], 2)
+            self.assertEqual(result["validCount"], 0)
+        for rows in ([first], [first] * 3, [first, {**first, "keyid": "other"}]):
+            data["dist"]["signatures"] = rows
+            self.assertEqual(p.duplicate_signature_evidence(data), {"applicable": False})
+
+    @patch.object(p, "runtime")
+    @patch.object(p.metadata.Transport, "request")
+    def test_duplicate_valid_rows_do_not_change_main_failure(self, request, runtime):
+        data, key = signed()
+        data["dist"]["signatures"] *= 2
+        request.return_value = data
+        runtime.return_value = {"available": True, "declaredRequirementMet": True}
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "result.json"
+            with patch.object(p, "approved"), patch.object(p, "KEY", key), patch("sys.argv", ["probe", str(file)]):
+                self.assertEqual(p.main(), 1)
+            report = json.loads(file.read_text())
+        request.assert_called_once_with(p.metadata.METADATA)
+        self.assertEqual(report["status"], "Unavailable")
+        self.assertEqual(report["failureCode"], "reviewed_key_signature_unavailable")
+        self.assertEqual(report["duplicateSignatureEvidence"]["validCount"], 2)
         for field in ("registrySignatureMatchesReviewedCorepackKey", "registryTrustAnchorAuthenticated",
                       "publisherSignatureVerified", "archiveIntegrityVerified", "runtimeCompatibilityVerified",
                       "downloadAuthorized", "verifierTrusted", "scannerExecuted"):
