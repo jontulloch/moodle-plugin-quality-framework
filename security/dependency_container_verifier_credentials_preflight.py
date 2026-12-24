@@ -75,6 +75,29 @@ def strict_base64(value):
     return decoded
 
 
+def signature_inventory(data):
+    """Report bounded public key fingerprints, not trust or raw signatures."""
+    rows = data["dist"].get("signatures")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 8:
+        return {"inventoryAvailable": False}
+    ids = []
+    invalid = 0
+    for row in rows:
+        key_id = row.get("keyid") if isinstance(row, dict) else None
+        if not isinstance(key_id, str) or not re.fullmatch(r"SHA256:[A-Za-z0-9+/]{43}", key_id):
+            invalid += 1
+            continue
+        encoded = key_id[7:]
+        decoded = base64.b64decode(encoded + "=", validate=True)
+        if len(decoded) != 32 or base64.b64encode(decoded).decode("ascii").rstrip("=") != encoded:
+            invalid += 1
+            continue
+        ids.append(key_id)
+    return {"inventoryAvailable": True, "signatureCount": len(rows),
+            "reportedKeyIds": sorted(set(ids)), "invalidKeyIdCount": invalid,
+            "reviewedKeyMatchCount": ids.count(KEY_ID)}
+
+
 def registry_signature(data):
     integrity = metadata.validate_metadata(data)
     if integrity != EXPECTED_SRI:
@@ -142,6 +165,7 @@ def main():
             if data["dist"]["integrity"] != EXPECTED_SRI:
                 raise metadata.PreflightError("observed_integrity_changed")
             report.update(attestation_marker(data))
+            report["registrySignatureInventory"] = signature_inventory(data)
             report.update(registry_signature(data))
         report["status"] = "Review required"
     except metadata.PreflightError as exc:
