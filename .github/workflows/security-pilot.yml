@@ -29,6 +29,8 @@ jobs:
         run: python3 security/upstream_candidate.py security-results/upstream-candidate.json
       - name: Run consolidated Moodle source assessments
         run: python3 security/moodle_pilots.py security-results
+      - name: Review selected Moodle 5.2 deprecated API references
+        run: python3 security/deprecation_pilot.py security-results/deprecations.json
       - name: Compare standalone and consolidated scanner evidence and performance
         run: python3 security/benchmark_pilots.py security-results/scanner-benchmark.json
       - name: Upload sanitized security evidence
