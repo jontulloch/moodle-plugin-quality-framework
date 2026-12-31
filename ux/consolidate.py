@@ -82,6 +82,17 @@ api=read("security-pilot-evidence","api.json") or {}
 add("Moodle API usage signals", "Partial" if api.get("status")=="Pass" else "Fail" if api else "Untested",
     f"{len(api.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {api.get('status','Untested')}. API recognition does not establish secure use.",
     "Review database binding, input types, file access, escaping contexts, URLs and sensitive configuration; consider existing SAST and coding-standard evidence.")
+deprecated=read("security-pilot-evidence","deprecations.json") or {}
+deprecated_valid=(deprecated.get("status")=="Pass" and deprecated.get("schemaVersion")==1
+    and deprecated.get("testedRevision")==os.getenv("GITHUB_SHA")
+    and deprecated.get("runId")==os.getenv("GITHUB_RUN_ID")
+    and deprecated.get("runAttempt")==os.getenv("GITHUB_RUN_ATTEMPT")
+    and deprecated.get("sourceRevision")=="7b9d4dc356da0ade6d1c31083ce6c2869c9bc03a"
+    and deprecated.get("catalogSize")==8 and isinstance(deprecated.get("scannedPhp"),list)
+    and bool(deprecated["scannedPhp"]) and isinstance(deprecated.get("findings"),list))
+add("Moodle API deprecation review", "Partial" if deprecated_valid else "Untested",
+    f"{len(deprecated['scannedPhp'])} PHP files reviewed for eight selected deprecated global APIs; {len(deprecated['findings'])} candidate references. See deprecations.json in security-pilot-evidence. This is not a complete compatibility assessment." if deprecated_valid else "No valid same-run deprecation review evidence.",
+    "Review candidate calls, their namespace and the source-linked replacement; test supported and upcoming Moodle versions separately.")
 integrations=read("security-pilot-evidence","integrations.json") or {}
 add("Moodle external function and integration signals", "Partial" if integrations.get("status")=="Pass" else "Fail" if integrations else "Untested",
     f"{len(integrations.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {integrations.get('status','Untested')}. No actual service or external data-transfer verification.",

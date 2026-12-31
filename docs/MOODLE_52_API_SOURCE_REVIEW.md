@@ -23,3 +23,5 @@ Reviewed 2026-12-10 against exact Moodle core commit 7b9d4dc356da0ade6d1c31083ce
 | send_stored_file | [filelib.php:2674](https://github.com/moodle/moodle/blob/7b9d4dc356da0ade6d1c31083ce6c2869c9bc03a/public/lib/filelib.php#L2674) | File delivery signal, not proof of authorization. |
 
 Unresolved: get_marking_workflow_state was not found as a declaration in inspected assign locallib.php; grade_get_grades_for_user was not found in inspected gradelib.php; get_file_storage not found in inspected filelib.php. Absence in one file is not proof of absence from core. Keep existing lexical candidates explicitly unverified, do not label them deprecated or unsupported without further evidence. No existing scanner rules changed in this review. M10 remains partial; full source inventory and deprecation review outstanding.
+
+Follow-up: [first advisory deprecation pilot](MOODLE_API_DEPRECATION_PILOT.md) adds eight reviewed global API references; this remains partial, not comprehensive compatibility coverage.
