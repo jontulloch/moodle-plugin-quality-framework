@@ -105,6 +105,23 @@ deprecated_valid=(deprecated.get("status")=="Pass" and deprecated.get("schemaVer
 add("Moodle API deprecation review", "Partial" if deprecated_valid else "Untested",
     f"{len(deprecated['scannedPhp'])} PHP files reviewed for {catalog_globals} deprecated global functions, {catalog_classes} selected classes and {catalog_methods} selected methods; {len(deprecated['findings'])} candidate references. See deprecations.json in security-pilot-evidence. This is not a complete compatibility assessment." if deprecated_valid else "No valid same-run deprecation review evidence.",
     "Review candidate calls, their namespace and the source-linked replacement; test supported and upcoming Moodle versions separately.")
+js_dep=read("security-pilot-evidence","js-deprecations.json") or {}
+js_rules_bytes=(Path(__file__).resolve().parents[1]/"security"/"js_deprecation_rules.json").read_bytes()
+js_rule_count=len(json.loads(js_rules_bytes)["rules"])
+js_valid=(js_dep.get("schemaVersion")==1 and js_dep.get("controlsPassed") is True
+    and js_dep.get("testedRevision")==os.getenv("GITHUB_SHA")
+    and js_dep.get("runId")==os.getenv("GITHUB_RUN_ID")
+    and js_dep.get("runAttempt")==os.getenv("GITHUB_RUN_ATTEMPT")
+    and js_dep.get("sourceRevision")=="7b9d4dc356da0ade6d1c31083ce6c2869c9bc03a"
+    and js_dep.get("ruleDigest")==hashlib.sha256(js_rules_bytes).hexdigest()
+    and js_dep.get("ruleCount")==js_rule_count and isinstance(js_dep.get("scannedJs"),list)
+    and isinstance(js_dep.get("findings"),list))
+js_reviewed=js_valid and js_dep.get("status")=="Pass" and bool(js_dep["scannedJs"])
+js_empty=js_valid and js_dep.get("status")=="Untested" and not js_dep["scannedJs"]
+add("Moodle JavaScript deprecation review", "Partial" if js_reviewed else "Untested",
+    f"{len(js_dep['scannedJs'])} JavaScript files reviewed for {js_rule_count} selected changes; {len(js_dep['findings'])} candidate references. See js-deprecations.json; not a complete compatibility assessment." if js_reviewed else
+    "Synthetic controls passed; no eligible JavaScript source in the normal fixture." if js_empty else "No valid same-run JavaScript deprecation review evidence.",
+    "Review candidate references and their source-linked replacements; test actual JavaScript behaviour in supported Moodle versions.")
 integrations=read("security-pilot-evidence","integrations.json") or {}
 add("Moodle external function and integration signals", "Partial" if integrations.get("status")=="Pass" else "Fail" if integrations else "Untested",
     f"{len(integrations.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {integrations.get('status','Untested')}. No actual service or external data-transfer verification.",
