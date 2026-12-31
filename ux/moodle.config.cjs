@@ -5,7 +5,7 @@ module.exports = defineConfig({
     projects: [
         { name: 'authenticate', testMatch: /auth\.setup\.cjs/, use: { trace: 'off', screenshot: 'off' } },
         { name: 'session-security', testMatch: /session-security\.spec\.cjs/, use: { storageState: { cookies: [], origins: [] }, trace: 'off', screenshot: 'off', video: 'off' } },
-        { name: 'moodle', testMatch: /(feedback|visual-performance|accessibility|interaction|visual-accessibility|semantic-regression)\.spec\.cjs/, dependencies: ['authenticate'], use: { storageState: '.auth/student.json' } },
+        { name: 'moodle', testMatch: /(feedback|visual-performance|accessibility|interaction|visual-accessibility|semantic-regression|runtime-deprecation)\.spec\.cjs/, dependencies: ['authenticate'], use: { storageState: '.auth/student.json' } },
     ],
     retries: 0,
     timeout: 90000,
