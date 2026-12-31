@@ -59,6 +59,7 @@ get_plugin_list();
     def test_every_catalogue_name_detected_with_exact_metadata(self):
         from deprecation_pilot import load_catalog
         entries, digest = load_catalog()
+        entries = {name: row for name, row in entries.items() if "kind" not in row}
         source = "<?php\n" + "\n".join("\\" + name.upper() + "();" for name in entries)
         rows = self.check(source)
         self.assertEqual(len(rows), len(entries))
@@ -68,6 +69,57 @@ get_plugin_list();
             self.assertEqual(row["qualification"], "explicit-global")
             self.assertEqual({k: v for k, v in row.items()
                               if k not in ("name", "line", "qualification")}, metadata)
+
+
+    def test_reviewed_classes_and_methods(self):
+        from deprecation_pilot import load_catalog
+        entries, _ = load_catalog()
+        source = r"""<?php
+class subclass extends \moodle_list {}
+$x instanceof list_item;
+new \core\aws\admin_settings_aws_region();
+\CORE\AWS\AWS_HELPER::class;
+core\aws\client_factory::get_client();
+\core\session\manager::kill_all_sessions();
+\core\session\manager::KILL_SESSION($id);
+core\session\manager::kill_sessions_for_auth_plugin('x');
+\core\session\manager::kill_user_sessions($id);
+$OUTPUT?->sr_text('example');
+"""
+        rows = self.check(source)
+        expected = [
+            ("moodle_list", "explicit-class"),
+            ("list_item", "relative-class-candidate"),
+            (r"core\aws\admin_settings_aws_region", "explicit-class"),
+            (r"core\aws\aws_helper", "explicit-class"),
+            (r"core\aws\client_factory", "relative-class-candidate"),
+            (r"core\session\manager::kill_all_sessions", "explicit-class"),
+            (r"core\session\manager::kill_session", "explicit-class"),
+            (r"core\session\manager::kill_sessions_for_auth_plugin", "relative-class-candidate"),
+            (r"core\session\manager::kill_user_sessions", "explicit-class"),
+            (r"core\output\core_renderer::sr_text", "output-receiver-candidate"),
+        ]
+        self.assertEqual([(r["name"], r["qualification"]) for r in rows], expected)
+        self.assertEqual([r["line"] for r in rows], list(range(2, 12)))
+        for row in rows:
+            self.assertEqual({k: v for k, v in row.items() if k not in ("name", "line", "qualification")},
+                             entries[row["name"]])
+
+    def test_unrelated_classes_and_member_names_are_not_findings(self):
+        self.assertEqual(self.check(r"""<?php
+// \core\session\manager::kill_session();
+$s = '\core\aws\aws_helper::class';
+class moodle_list {}
+new vendor\moodle_list();
+\vendor\session\manager::kill_session();
+\core\session\manager::destroy();
+$unrelated->sr_text('x');
+$OUTPUT->visually_hidden_text('x');
+$obj->kill_all_sessions();
+function sr_text() {}
+use core\session\manager as session_manager;
+session_manager::kill_session();
+"""), [])
 
 class DeprecationInventoryTests(unittest.TestCase):
     def test_invalid_reference_is_not_success(self):
@@ -112,7 +164,7 @@ class DeprecationInventoryTests(unittest.TestCase):
             "calendar_sub_month": 583, "calendar_add_month": 604, "imagecopybicubic": 637,
             "file_encode_url": 659, "badges_get_default_issuer": 700,
         }
-        self.assertEqual({name: row["sourceLine"] for name, row in entries.items()}, expected)
+        self.assertEqual({name: row["sourceLine"] for name, row in entries.items() if "kind" not in row}, expected)
         self.assertEqual({name for name, row in entries.items() if row["stage"] == "final-deprecated"},
                          {"disable_output_buffering"})
         self.assertRegex(digest, r"^[0-9a-f]{64}$")
@@ -129,6 +181,38 @@ class DeprecationInventoryTests(unittest.TestCase):
             inv = {"scannedPhp": ["source.php"], "excludedPhp": []}
             row = {"name": "get_plugin_list", "line": 1, "qualification": "explicit-global",
                    **entries["get_plugin_list"], "sourceLine": 999}
+            with patch.object(pilot, "ROOT", root), patch.object(pilot, "scan", return_value=inv), \
+                    patch.object(pilot, "inspect", return_value=[row]):
+                with self.assertRaises(ValueError):
+                    pilot.evaluate(entries)
+
+    def test_reviewed_symbol_locations_and_provenance(self):
+        from deprecation_pilot import load_catalog
+        entries, _ = load_catalog()
+        symbols = {name: row for name, row in entries.items() if "kind" in row}
+        self.assertEqual({name: row["sourceLine"] for name, row in symbols.items()}, {
+            "moodle_list": 52, "list_item": 562,
+            r"core\aws\admin_settings_aws_region": 32, r"core\aws\aws_helper": 31,
+            r"core\aws\client_factory": 29, r"core\session\manager::kill_all_sessions": 879,
+            r"core\session\manager::kill_session": 896, r"core\session\manager::kill_sessions_for_auth_plugin": 913,
+            r"core\session\manager::kill_user_sessions": 930,
+            r"core\output\core_renderer::sr_text": 2915,
+        })
+        self.assertEqual(symbols[r"core\aws\aws_helper"]["evidenceKind"], "docblock-and-upgrade-note")
+        self.assertIsNone(symbols[r"core\session\manager::kill_session"]["issue"])
+
+    def test_wrong_symbol_qualification_rejected(self):
+        from unittest.mock import patch
+        import deprecation_pilot as pilot
+        entries, _ = pilot.load_catalog()
+        name = r"core\session\manager::kill_session"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            scope = root / pilot.SCOPE
+            scope.mkdir(parents=True)
+            (scope / "source.php").write_text("<?php", encoding="utf-8")
+            inv = {"scannedPhp": ["source.php"], "excludedPhp": []}
+            row = {"name": name, "line": 1, "qualification": "explicit-global", **entries[name]}
             with patch.object(pilot, "ROOT", root), patch.object(pilot, "scan", return_value=inv), \
                     patch.object(pilot, "inspect", return_value=[row]):
                 with self.assertRaises(ValueError):

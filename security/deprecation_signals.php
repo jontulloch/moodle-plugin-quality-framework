@@ -7,13 +7,48 @@ function deprecation_references(string $source): array {
     $raw = file_get_contents(__DIR__ . '/deprecation_catalog.json', false, null, 0, 65537);
     if ($raw === false || strlen($raw) > 65536) throw new RuntimeException('Invalid catalogue');
     $data = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
-    if (($data['schemaVersion'] ?? null) !== 1 || !is_array($data['entries'] ?? null) || !$data['entries']) {
+    if (($data['schemaVersion'] ?? null) !== 2 || !is_array($data['entries'] ?? null) || !$data['entries']
+            || !is_array($data['symbols'] ?? null) || !$data['symbols']) {
         throw new RuntimeException('Invalid catalogue');
     }
     $catalog = $data['entries'];
+    $symbols = $data['symbols'];
     $ts = quality_source_tokens($source);
     $findings = [];
     foreach ($ts as $i => $token) {
+        if (!is_array($token)) continue;
+        // Class references with explicit syntax. A relative name may resolve elsewhere.
+        $before = $ts[$i-1] ?? null;
+        $after = $ts[$i+1] ?? null;
+        if (in_array($token[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+            $class = strtolower(ltrim($token[1], '\\'));
+            $qualification = $token[0] === T_NAME_FULLY_QUALIFIED ? 'explicit-class' : 'relative-class-candidate';
+            $context = (is_array($before) && in_array($before[0], [T_NEW, T_EXTENDS, T_INSTANCEOF], true))
+                || (is_array($after) && $after[0] === T_DOUBLE_COLON);
+            if ($context && ($symbols[$class]['kind'] ?? null) === 'class') {
+                $findings[] = ['name'=>$class, 'line'=>$token[2], 'qualification'=>$qualification, ...$symbols[$class]];
+            }
+            if (is_array($after) && $after[0] === T_DOUBLE_COLON) {
+                $method = $ts[$i+2] ?? null;
+                if (is_array($method) && $method[0] === T_STRING && ($ts[$i+3] ?? null) === '(') {
+                    $symbol = $class . '::' . strtolower($method[1]);
+                    if (($symbols[$symbol]['kind'] ?? null) === 'static-method') {
+                        $findings[] = ['name'=>$symbol, 'line'=>$method[2], 'qualification'=>$qualification, ...$symbols[$symbol]];
+                    }
+                }
+            }
+        }
+        // Moodle's conventional renderer variable is a heuristic, not a proven type.
+        if ($token[0] === T_VARIABLE && $token[1] === '$OUTPUT'
+                && is_array($after) && in_array($after[0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR], true)) {
+            $method = $ts[$i+2] ?? null;
+            if (is_array($method) && $method[0] === T_STRING && ($ts[$i+3] ?? null) === '(') {
+                $symbol = 'core\output\core_renderer::' . strtolower($method[1]);
+                if (($symbols[$symbol]['kind'] ?? null) === 'output-method') {
+                    $findings[] = ['name'=>$symbol, 'line'=>$method[2], 'qualification'=>'output-receiver-candidate', ...$symbols[$symbol]];
+                }
+            }
+        }
         if (!is_array($token) || !in_array($token[0], [T_STRING, T_NAME_FULLY_QUALIFIED], true)) continue;
         $name = strtolower(ltrim($token[1], '\\'));
         if (!isset($catalog[$name]) || ($ts[$i+1] ?? null) !== '(') continue;

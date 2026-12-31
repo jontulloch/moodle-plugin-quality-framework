@@ -18,7 +18,7 @@ def load_catalog():
     if len(raw) > 65536:
         raise ValueError("Oversized catalogue")
     data = json.loads(raw)
-    if (data.get("schemaVersion") != 1 or data.get("sourceRevision") != REVISION
+    if (data.get("schemaVersion") != 2 or data.get("sourceRevision") != REVISION
             or data.get("sourcePath") != SOURCE_PATH):
         raise ValueError("Invalid catalogue provenance")
     entries = data.get("entries")
@@ -35,7 +35,26 @@ def load_catalog():
                 or not re.fullmatch(r"[0-9]+\.[0-9]+", row["attributeSince"])
                 or not isinstance(row["issue"], str) or not re.fullmatch(r"MDL-[0-9]+", row["issue"])):
             raise ValueError("Invalid catalogue entry")
-    return entries, hashlib.sha256(raw).hexdigest()
+    symbols = data.get("symbols")
+    if not isinstance(symbols, dict) or not 1 <= len(symbols) <= 1000 or set(symbols) & set(entries):
+        raise ValueError("Invalid symbol catalogue")
+    for name, row in symbols.items():
+        if (not re.fullmatch(r"[a-z_][a-z0-9_]*(?:\\[a-z_][a-z0-9_]*)*(?:::[a-z_][a-z0-9_]*)?", name)
+                or not isinstance(row, dict)
+                or set(row) != {"kind", "stage", "replacement", "sourcePath", "sourceLine", "since", "issue", "evidenceKind"}
+                or row["kind"] not in ("class", "static-method", "output-method")
+                or (("::" in name) != (row["kind"] != "class"))
+                or row["stage"] not in ("deprecated", "final-deprecated")
+                or not isinstance(row["sourcePath"], str)
+                or not re.fullmatch(r"public/lib/(?:[a-z0-9_]+/)*[a-z0-9_]+\.php", row["sourcePath"])
+                or type(row["sourceLine"]) is not int or row["sourceLine"] < 1
+                or not isinstance(row["replacement"], str) or not row["replacement"]
+                or not isinstance(row["since"], str) or not re.fullmatch(r"[0-9]+\.[0-9]+", row["since"])
+                or (row["issue"] is not None and (not isinstance(row["issue"], str)
+                    or not re.fullmatch(r"MDL-[0-9]+", row["issue"])))
+                or row["evidenceKind"] not in ("attribute", "docblock-and-upgrade-note")):
+            raise ValueError("Invalid symbol catalogue entry")
+    return {**entries, **symbols}, hashlib.sha256(raw).hexdigest()
 
 def evaluate(entries=None):
     if entries is None:
@@ -54,8 +73,19 @@ def evaluate(entries=None):
             if (not isinstance(row, dict) or not isinstance(row.get("name"), str)
                     or row["name"] not in entries
                     or type(row.get("line")) is not int or row["line"] < 1
-                    or row.get("qualification") not in ("explicit-global", "unqualified-candidate")):
+                    or row.get("qualification") not in ("explicit-global", "unqualified-candidate",
+                                                        "explicit-class", "relative-class-candidate",
+                                                        "output-receiver-candidate")):
                 raise ValueError("Invalid reference evidence")
+            kind = entries[row["name"]].get("kind", "function")
+            allowed = {
+                "function": ("explicit-global", "unqualified-candidate"),
+                "class": ("explicit-class", "relative-class-candidate"),
+                "static-method": ("explicit-class", "relative-class-candidate"),
+                "output-method": ("output-receiver-candidate",),
+            }
+            if row["qualification"] not in allowed[kind]:
+                raise ValueError("Reference kind mismatch")
             metadata = {k: v for k, v in row.items() if k not in ("name", "line", "qualification")}
             if metadata != entries[row["name"]]:
                 raise ValueError("Reference catalogue mismatch")
@@ -65,14 +95,17 @@ def evaluate(entries=None):
 def main():
     out = Path(sys.argv[1])
     out.parent.mkdir(parents=True, exist_ok=True)
-    result = {"schemaVersion": 2, "status": "Fail", "scope": SCOPE,
+    result = {"schemaVersion": 3, "status": "Fail", "scope": SCOPE,
               "testedRevision": os.getenv("GITHUB_SHA", ""), "runId": os.getenv("GITHUB_RUN_ID", ""),
               "runAttempt": os.getenv("GITHUB_RUN_ATTEMPT", ""), "sourceRevision": REVISION,
               "sourcePath": SOURCE_PATH,
-              "limitation": "Reviewed PHP global call-shaped references in one pinned core file; namespace resolution, aliases, indirect calls, class methods, other PHP/JS APIs, version ranges, reachability and runtime behaviour not established. Tests and vendored code excluded. Zero candidates is not compatibility approval."}
+              "limitation": "Reviewed global functions and selected class and method references; namespace and alias resolution, arbitrary receiver types, indirect calls, other PHP/JS APIs, version ranges, reachability and runtime behaviour not established. Tests and vendored code excluded. Zero candidates is not compatibility approval."}
     try:
         entries, digest = load_catalog()
-        result.update(catalogSize=len(entries), catalogSha256=digest)
+        result.update(catalogSize=len(entries), catalogSha256=digest,
+                      globalCount=sum("kind" not in row for row in entries.values()),
+                      classCount=sum(row.get("kind") == "class" for row in entries.values()),
+                      methodCount=sum(row.get("kind") in ("static-method", "output-method") for row in entries.values()))
         result.update(evaluate(entries))
         result["status"] = "Pass"  # Scan completed, not a compatibility verdict.
     except Exception as exc:
