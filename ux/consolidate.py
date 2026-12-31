@@ -87,18 +87,23 @@ deprecated=read("security-pilot-evidence","deprecations.json") or {}
 import hashlib
 catalog_bytes=(Path(__file__).resolve().parents[1]/"security"/"deprecation_catalog.json").read_bytes()
 catalog=json.loads(catalog_bytes)
-catalog_count=len(catalog["entries"])
-deprecated_valid=(deprecated.get("status")=="Pass" and deprecated.get("schemaVersion")==2
+catalog_globals=len(catalog["entries"])
+catalog_classes=sum(row["kind"]=="class" for row in catalog["symbols"].values())
+catalog_methods=sum(row["kind"] in ("static-method","output-method") for row in catalog["symbols"].values())
+catalog_count=catalog_globals+catalog_classes+catalog_methods
+deprecated_valid=(deprecated.get("status")=="Pass" and deprecated.get("schemaVersion")==3
     and deprecated.get("testedRevision")==os.getenv("GITHUB_SHA")
     and deprecated.get("runId")==os.getenv("GITHUB_RUN_ID")
     and deprecated.get("runAttempt")==os.getenv("GITHUB_RUN_ATTEMPT")
     and deprecated.get("sourceRevision")==catalog["sourceRevision"]
     and deprecated.get("sourcePath")==catalog["sourcePath"]
     and deprecated.get("catalogSha256")==hashlib.sha256(catalog_bytes).hexdigest()
-    and deprecated.get("catalogSize")==catalog_count and isinstance(deprecated.get("scannedPhp"),list)
+    and deprecated.get("catalogSize")==catalog_count
+    and deprecated.get("globalCount")==catalog_globals and deprecated.get("classCount")==catalog_classes
+    and deprecated.get("methodCount")==catalog_methods and isinstance(deprecated.get("scannedPhp"),list)
     and bool(deprecated["scannedPhp"]) and isinstance(deprecated.get("findings"),list))
 add("Moodle API deprecation review", "Partial" if deprecated_valid else "Untested",
-    f"{len(deprecated['scannedPhp'])} PHP files reviewed for {catalog_count} deprecated global APIs in one pinned core file; {len(deprecated['findings'])} candidate references. See deprecations.json in security-pilot-evidence. This is not a complete compatibility assessment." if deprecated_valid else "No valid same-run deprecation review evidence.",
+    f"{len(deprecated['scannedPhp'])} PHP files reviewed for {catalog_globals} deprecated global functions, {catalog_classes} selected classes and {catalog_methods} selected methods; {len(deprecated['findings'])} candidate references. See deprecations.json in security-pilot-evidence. This is not a complete compatibility assessment." if deprecated_valid else "No valid same-run deprecation review evidence.",
     "Review candidate calls, their namespace and the source-linked replacement; test supported and upcoming Moodle versions separately.")
 integrations=read("security-pilot-evidence","integrations.json") or {}
 add("Moodle external function and integration signals", "Partial" if integrations.get("status")=="Pass" else "Fail" if integrations else "Untested",

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "sourceRevision": "7b9d4dc356da0ade6d1c31083ce6c2869c9bc03a",
   "sourcePath": "public/lib/deprecatedlib.php",
   "entries": {
@@ -163,6 +163,108 @@
       "sourceLine": 700,
       "attributeSince": "5.2",
       "issue": "MDL-85621"
+    }
+  },
+  "symbols": {
+    "moodle_list": {
+      "kind": "class",
+      "stage": "deprecated",
+      "replacement": "No replacement specified; review alternative list rendering.",
+      "sourcePath": "public/lib/listlib.php",
+      "sourceLine": 52,
+      "since": "4.5",
+      "issue": "MDL-72397",
+      "evidenceKind": "attribute"
+    },
+    "list_item": {
+      "kind": "class",
+      "stage": "deprecated",
+      "replacement": "No replacement specified; review alternative list rendering.",
+      "sourcePath": "public/lib/listlib.php",
+      "sourceLine": 562,
+      "since": "4.5",
+      "issue": "MDL-72397",
+      "evidenceKind": "attribute"
+    },
+    "core\\aws\\admin_settings_aws_region": {
+      "kind": "class",
+      "stage": "deprecated",
+      "replacement": "Review core SMS API and smsgateway_aws where applicable; not a general AWS drop-in replacement.",
+      "sourcePath": "public/lib/classes/aws/admin_settings_aws_region.php",
+      "sourceLine": 32,
+      "since": "4.5",
+      "issue": "MDL-80962",
+      "evidenceKind": "docblock-and-upgrade-note"
+    },
+    "core\\aws\\aws_helper": {
+      "kind": "class",
+      "stage": "deprecated",
+      "replacement": "Review core SMS API and smsgateway_aws where applicable; not a general AWS drop-in replacement.",
+      "sourcePath": "public/lib/classes/aws/aws_helper.php",
+      "sourceLine": 31,
+      "since": "4.5",
+      "issue": "MDL-80962",
+      "evidenceKind": "docblock-and-upgrade-note"
+    },
+    "core\\aws\\client_factory": {
+      "kind": "class",
+      "stage": "deprecated",
+      "replacement": "Review core SMS API and smsgateway_aws where applicable; not a general AWS drop-in replacement.",
+      "sourcePath": "public/lib/classes/aws/client_factory.php",
+      "sourceLine": 29,
+      "since": "4.5",
+      "issue": "MDL-80962",
+      "evidenceKind": "docblock-and-upgrade-note"
+    },
+    "core\\session\\manager::kill_all_sessions": {
+      "kind": "static-method",
+      "stage": "deprecated",
+      "replacement": "core\\session\\manager::destroy_all(); review session lifecycle and arguments.",
+      "sourcePath": "public/lib/classes/session/manager.php",
+      "sourceLine": 879,
+      "since": "4.5",
+      "issue": null,
+      "evidenceKind": "attribute"
+    },
+    "core\\session\\manager::kill_session": {
+      "kind": "static-method",
+      "stage": "deprecated",
+      "replacement": "core\\session\\manager::destroy(); review session lifecycle and arguments.",
+      "sourcePath": "public/lib/classes/session/manager.php",
+      "sourceLine": 896,
+      "since": "4.5",
+      "issue": null,
+      "evidenceKind": "attribute"
+    },
+    "core\\session\\manager::kill_sessions_for_auth_plugin": {
+      "kind": "static-method",
+      "stage": "deprecated",
+      "replacement": "core\\session\\manager::destroy_by_auth_plugin(); review session lifecycle and arguments.",
+      "sourcePath": "public/lib/classes/session/manager.php",
+      "sourceLine": 913,
+      "since": "4.5",
+      "issue": null,
+      "evidenceKind": "attribute"
+    },
+    "core\\session\\manager::kill_user_sessions": {
+      "kind": "static-method",
+      "stage": "deprecated",
+      "replacement": "core\\session\\manager::destroy_user_sessions(); review session lifecycle and arguments.",
+      "sourcePath": "public/lib/classes/session/manager.php",
+      "sourceLine": 930,
+      "since": "4.5",
+      "issue": null,
+      "evidenceKind": "attribute"
+    },
+    "core\\output\\core_renderer::sr_text": {
+      "kind": "output-method",
+      "stage": "deprecated",
+      "replacement": "core_renderer::visually_hidden_text(); verify accessible output.",
+      "sourcePath": "public/lib/classes/output/core_renderer.php",
+      "sourceLine": 2915,
+      "since": "5.0",
+      "issue": "MDL-81825",
+      "evidenceKind": "attribute"
     }
   }
 }
