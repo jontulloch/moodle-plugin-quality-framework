@@ -12,7 +12,12 @@ The single 20-minute Ubuntu runner uses PHP 8.3 and the official MariaDB
 It shallow-fetches the previously reviewed official Moodle
 [5.3.2+ commit](https://github.com/moodle/moodle/tree/e1db652ad257c0343e3fbb2c16c70629f91a551c)
 and installs locked production Composer dependencies. The core install is
-fresh, with an independent synthetic database and dataroot. No browser,
+fresh, with an independent synthetic database and dataroot. Before installing,
+verify that the fixed local database is empty, explicitly set its character set
+and collation to `utf8mb4` / `utf8mb4_unicode_ci`, and verify that Moodle's
+collation lookup can resolve that choice. The first trial (run 52991823551)
+stopped on Moodle's Unicode environment check before any plugin was installed;
+this configures only the disposable database and preserves that check. No browser,
 test matrix, PHPUnit dependencies or institutional data is required.
 The fixture is copied byte-for-byte after core installation; the standard
 `admin/cli/upgrade.php --non-interactive` command installs the new plugin.

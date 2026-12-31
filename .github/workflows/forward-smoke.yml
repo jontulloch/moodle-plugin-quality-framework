@@ -59,8 +59,30 @@ jobs:
         run: composer --working-dir=moodle install --no-dev --no-interaction --prefer-dist
       - name: Install clean disposable Moodle
         id: core
+        env:
+          SYNTHETIC_DB_PASSWORD: synthetic-db-password
         run: |
           set -euo pipefail
+          # Set and verify the collation of this empty, disposable database only.
+          # Moodle's setup check requires a named utf8mb4 collation it can resolve.
+          php <<'PHP'
+          <?php
+          mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+          $db = new mysqli('127.0.0.1', 'root', getenv('SYNTHETIC_DB_PASSWORD'), 'moodle', 3306);
+          $count = $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'moodle'")->fetch_row();
+          if ((int) $count[0] !== 0) {
+              throw new RuntimeException('Refusing to configure a nonempty database');
+          }
+          $db->query('ALTER DATABASE moodle CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+          $db->close();
+          $db = new mysqli('127.0.0.1', 'root', getenv('SYNTHETIC_DB_PASSWORD'), 'moodle', 3306);
+          $row = $db->query("SELECT @@character_set_database, @@collation_database")->fetch_row();
+          $collation = $db->query("SHOW COLLATION WHERE Collation = 'utf8mb4_unicode_ci' AND Charset = 'utf8mb4'");
+          if ($row !== ['utf8mb4', 'utf8mb4_unicode_ci'] || $collation->num_rows !== 1) {
+              throw new RuntimeException('Disposable database Unicode configuration not verified');
+          }
+          echo "Verified empty disposable database with utf8mb4_unicode_ci\n";
+          PHP
           mkdir "$RUNNER_TEMP/forward-moodledata"
           test ! -e moodle/public/local/qualitytest
           php moodle/admin/cli/install.php --non-interactive --agree-license --wwwroot=http://127.0.0.1:8766 --dataroot="$RUNNER_TEMP/forward-moodledata" --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle --dbuser=root --dbpass=synthetic-db-password --fullname='Synthetic Moodle 5.3' --shortname=Pilot --adminuser=admin --adminpass='Synthetic-Admin-Only-123!' --adminemail=admin@example.invalid
