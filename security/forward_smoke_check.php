@@ -7,6 +7,11 @@ if ($argc !== 2 || $argv[1] !== 'moodle') {
 require __DIR__ . '/../moodle/config.php';
 
 try {
+    $branches = ['5.3' => '503', '6.0dev' => '600'];
+    $target = getenv('SMOKE_TARGET');
+    if (!isset($branches[$target])) {
+        throw new RuntimeException('Unknown advisory target');
+    }
     $plugin = \core_plugin_manager::instance()->get_plugin_info('local_qualitytest');
     if (!$plugin || (string) $plugin->versiondb !== (string) $plugin->versiondisk ||
             (string) get_config('local_qualitytest', 'version') !== (string) $plugin->versiondisk ||
@@ -14,7 +19,7 @@ try {
         throw new RuntimeException('Plugin installation not verified');
     }
     // Verify the supported declaration was not modified merely to make the test pass.
-    if ($plugin->pluginsupported !== [502, 502] || (string) $CFG->branch !== '503' ||
+    if ($plugin->pluginsupported !== [502, 502] || (string) $CFG->branch !== $branches[$target] ||
             $CFG->dbtype !== 'mariadb') {
         throw new RuntimeException('Unexpected declaration or environment');
     }
