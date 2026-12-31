@@ -122,6 +122,12 @@ add("Moodle JavaScript deprecation review", "Partial" if js_reviewed else "Untes
     f"{len(js_dep['scannedJs'])} JavaScript files reviewed for {js_rule_count} selected changes; {len(js_dep['findings'])} candidate references. See js-deprecations.json; not a complete compatibility assessment." if js_reviewed else
     "Synthetic controls passed; no eligible JavaScript source in the normal fixture." if js_empty else "No valid same-run JavaScript deprecation review evidence.",
     "Review candidate references and their source-linked replacements; test actual JavaScript behaviour in supported Moodle versions.")
+from runtime_deprecation import report_valid as valid_runtime_deprecation
+runtime_dep=read("runtime-deprecation-pilot","evidence.json")
+runtime_dep_valid=valid_runtime_deprecation(runtime_dep, os.environ)
+add("Moodle PHP runtime deprecation review", "Partial" if runtime_dep_valid else "Untested",
+    "One real deprecated API notice and its supported replacement verified; the synthetic privacy declaration and language string emitted no debugging messages in Moodle 5.2 / PHP 8.3 / MariaDB. Three named checks; not full plugin runtime coverage." if runtime_dep_valid else "No valid same-run runtime deprecation pilot evidence.",
+    "Extend runtime warning capture to representative plugin workflows, browser JavaScript, scheduled tasks and other supported environments.")
 integrations=read("security-pilot-evidence","integrations.json") or {}
 add("Moodle external function and integration signals", "Partial" if integrations.get("status")=="Pass" else "Fail" if integrations else "Untested",
     f"{len(integrations.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {integrations.get('status','Untested')}. No actual service or external data-transfer verification.",
