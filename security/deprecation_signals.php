@@ -3,18 +3,14 @@
 require_once __DIR__ . '/source_tokens.php';
 
 function deprecation_references(string $source): array {
-    // Source: Moodle 5.2 commit 7b9d4dc356da0ade6d1c31083ce6c2869c9bc03a,
-    // public/lib/deprecatedlib.php. Lines point to declarations, not guessed removal dates.
-    $catalog = [
-        'get_plugin_types' => ['stage'=>'deprecated', 'replacement'=>'core_component::get_plugin_types()', 'sourceLine'=>81],
-        'get_plugin_list' => ['stage'=>'deprecated', 'replacement'=>'core_component::get_plugin_list()', 'sourceLine'=>114],
-        'get_plugin_directory' => ['stage'=>'deprecated', 'replacement'=>'core_component::get_plugin_directory()', 'sourceLine'=>153],
-        'disable_output_buffering' => ['stage'=>'final-deprecated', 'replacement'=>'Do not use; review buffering requirements.', 'sourceLine'=>282],
-        'calendar_sub_month' => ['stage'=>'deprecated', 'replacement'=>'Calendar instance get_prev_month($year, $month); review argument order.', 'sourceLine'=>583],
-        'calendar_add_month' => ['stage'=>'deprecated', 'replacement'=>'Calendar instance get_next_month($year, $month); review argument order.', 'sourceLine'=>604],
-        'file_encode_url' => ['stage'=>'deprecated', 'replacement'=>'core URL factory methods; review file-serving semantics.', 'sourceLine'=>659],
-        'badges_get_default_issuer' => ['stage'=>'deprecated', 'replacement'=>'No replacement documented; review whether functionality is still required.', 'sourceLine'=>700],
-    ];
+    // Fixed repository catalogue, reviewed against an immutable Moodle source revision.
+    $raw = file_get_contents(__DIR__ . '/deprecation_catalog.json', false, null, 0, 65537);
+    if ($raw === false || strlen($raw) > 65536) throw new RuntimeException('Invalid catalogue');
+    $data = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+    if (($data['schemaVersion'] ?? null) !== 1 || !is_array($data['entries'] ?? null) || !$data['entries']) {
+        throw new RuntimeException('Invalid catalogue');
+    }
+    $catalog = $data['entries'];
     $ts = quality_source_tokens($source);
     $findings = [];
     foreach ($ts as $i => $token) {

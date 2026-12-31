@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "7b9d4dc356da0ade6d1c31083ce6c2869c9bc03a",
+  "sourcePath": "public/lib/deprecatedlib.php",
+  "entries": {
+    "get_core_subsystems": {
+      "stage": "deprecated",
+      "replacement": "core_component::get_core_subsystems(); review full-path semantics.",
+      "sourceLine": 49,
+      "attributeSince": "4.5",
+      "issue": "MDL-82287"
+    },
+    "get_plugin_types": {
+      "stage": "deprecated",
+      "replacement": "core_component::get_plugin_types(); review full-path semantics.",
+      "sourceLine": 81,
+      "attributeSince": "4.5",
+      "issue": "MDL-82287"
+    },
+    "get_plugin_list": {
+      "stage": "deprecated",
+      "replacement": "core_component::get_plugin_list(); review empty argument handling.",
+      "sourceLine": 114,
+      "attributeSince": "4.5",
+      "issue": "MDL-82287"
+    },
+    "get_plugin_list_with_class": {
+      "stage": "deprecated",
+      "replacement": "core_component::get_plugin_list_with_class(); review class and file arguments.",
+      "sourceLine": 139,
+      "attributeSince": "4.5",
+      "issue": "MDL-82287"
+    },
+    "get_plugin_directory": {
+      "stage": "deprecated",
+      "replacement": "core_component::get_plugin_directory(); review empty argument handling.",
+      "sourceLine": 153,
+      "attributeSince": "4.5",
+      "issue": "MDL-82287"
+    },
+    "normalize_component": {
+      "stage": "deprecated",
+      "replacement": "core_component::normalize_component().",
+      "sourceLine": 170,
+      "attributeSince": "4.5",
+      "issue": "MDL-82287"
+    },
+    "get_component_directory": {
+      "stage": "deprecated",
+      "replacement": "core_component::get_component_directory().",
+      "sourceLine": 184,
+      "attributeSince": "4.5",
+      "issue": "MDL-82287"
+    },
+    "rc4encrypt": {
+      "stage": "deprecated",
+      "replacement": "core\\encryption::encrypt(); plan migration of existing stored ciphertext; do not assume compatibility.",
+      "sourceLine": 198,
+      "attributeSince": "4.5",
+      "issue": "MDL-81940"
+    },
+    "rc4decrypt": {
+      "stage": "deprecated",
+      "replacement": "core\\encryption::decrypt(); review legacy ciphertext migration.",
+      "sourceLine": 212,
+      "attributeSince": "4.5",
+      "issue": "MDL-81940"
+    },
+    "endecrypt": {
+      "stage": "deprecated",
+      "replacement": "core\\encryption; review encryption and decryption migration.",
+      "sourceLine": 228,
+      "attributeSince": "4.5",
+      "issue": "MDL-81940"
+    },
+    "disable_output_buffering": {
+      "stage": "final-deprecated",
+      "replacement": "Do not use; review buffering requirements.",
+      "sourceLine": 282,
+      "attributeSince": "4.5",
+      "issue": "MDL-80275"
+    },
+    "print_grade_menu": {
+      "stage": "deprecated",
+      "replacement": "No replacement specified; redesign grade selection and verify grading semantics.",
+      "sourceLine": 302,
+      "attributeSince": "4.5",
+      "issue": "MDL-82157"
+    },
+    "reset_password_and_mail": {
+      "stage": "deprecated",
+      "replacement": "setnew_password_and_mail(); review approved password workflow.",
+      "sourceLine": 349,
+      "attributeSince": "4.5",
+      "issue": "MDL-64148"
+    },
+    "moodle_process_email": {
+      "stage": "deprecated",
+      "replacement": "No replacement specified; review whether the unused legacy email processing is necessary.",
+      "sourceLine": 402,
+      "attributeSince": "5.0",
+      "issue": "MDL-83366"
+    },
+    "question_make_default_categories": {
+      "stage": "deprecated",
+      "replacement": "Do not use; review supported question-bank category APIs and data integrity.",
+      "sourceLine": 432,
+      "attributeSince": "5.0",
+      "issue": "MDL-71378"
+    },
+    "question_delete_course": {
+      "stage": "deprecated",
+      "replacement": "Do not use; review supported question-bank lifecycle APIs.",
+      "sourceLine": 487,
+      "attributeSince": "5.0",
+      "issue": "MDL-71378"
+    },
+    "question_delete_course_category": {
+      "stage": "deprecated",
+      "replacement": "Do not use; review supported question-bank lifecycle APIs.",
+      "sourceLine": 507,
+      "attributeSince": "5.0",
+      "issue": "MDL-71378"
+    },
+    "check_igbinary322_version": {
+      "stage": "deprecated",
+      "replacement": "No replacement specified; obsolete environment check.",
+      "sourceLine": 562,
+      "attributeSince": "5.0",
+      "issue": "MDL-73700"
+    },
+    "calendar_sub_month": {
+      "stage": "deprecated",
+      "replacement": "Calendar instance get_prev_month($year, $month); review argument order.",
+      "sourceLine": 583,
+      "attributeSince": "5.0",
+      "issue": "MDL-79434"
+    },
+    "calendar_add_month": {
+      "stage": "deprecated",
+      "replacement": "Calendar instance get_next_month($year, $month); review argument order.",
+      "sourceLine": 604,
+      "attributeSince": "5.0",
+      "issue": "MDL-84657"
+    },
+    "imagecopybicubic": {
+      "stage": "deprecated",
+      "replacement": "imagecopyresampled(); review image processing behaviour.",
+      "sourceLine": 637,
+      "attributeSince": "5.0",
+      "issue": "MDL-84449"
+    },
+    "file_encode_url": {
+      "stage": "deprecated",
+      "replacement": "Core URL factory methods; review file-serving semantics.",
+      "sourceLine": 659,
+      "attributeSince": "5.1",
+      "issue": "MDL-31071"
+    },
+    "badges_get_default_issuer": {
+      "stage": "deprecated",
+      "replacement": "No replacement specified; review continued need.",
+      "sourceLine": 700,
+      "attributeSince": "5.2",
+      "issue": "MDL-85621"
+    }
+  }
+}
