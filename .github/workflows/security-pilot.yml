@@ -33,6 +33,8 @@ jobs:
         run: python3 security/deprecation_pilot.py security-results/deprecations.json
       - name: Review selected Moodle JavaScript deprecations
         run: python3 security/js_deprecation_pilot.py security-results/js-deprecations.json
+      - name: Review next Moodle version declaration and selected removed API
+        run: python3 security/forward_compatibility.py security-results/forward-compatibility.json
       - name: Compare standalone and consolidated scanner evidence and performance
         run: python3 security/benchmark_pilots.py security-results/scanner-benchmark.json
       - name: Upload sanitized security evidence
