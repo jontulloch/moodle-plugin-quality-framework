@@ -72,7 +72,8 @@ jobs:
         working-directory: ux
         run: |
           mkdir -p "$RUNNER_TEMP/dynamic-browser"
-          rm -f results/moodle.json
+          rm -f results/moodle.json results/runtime-js-deprecation.json
+          node --test helpers/test-runtime-deprecation.cjs
           set +e
           npx playwright test --config=moodle.config.cjs
           code=$?
@@ -80,6 +81,8 @@ jobs:
           python3 ../security/dynamic_browser.py \
             ../security/dynamic-assessments.json results/moodle.json \
             "$RUNNER_TEMP/dynamic-browser/browser.json" \
+            "$(git -C ../moodle rev-parse HEAD)" "$code"
+          python3 ../security/js_runtime_deprecation.py results/moodle.json results/runtime-js-deprecation.json \
             "$(git -C ../moodle rev-parse HEAD)" "$code"
           exit "$code"
       - name: Upload sanitized normal browser evidence

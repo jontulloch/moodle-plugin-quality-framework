@@ -128,6 +128,12 @@ runtime_dep_valid=valid_runtime_deprecation(runtime_dep, os.environ)
 add("Moodle PHP runtime deprecation review", "Partial" if runtime_dep_valid else "Untested",
     "One real deprecated API notice and its supported replacement verified; the synthetic privacy declaration and language string emitted no debugging messages in Moodle 5.2 / PHP 8.3 / MariaDB. Three named checks; not full plugin runtime coverage." if runtime_dep_valid else "No valid same-run runtime deprecation pilot evidence.",
     "Extend runtime warning capture to representative plugin workflows, browser JavaScript, scheduled tasks and other supported environments.")
+from js_runtime_deprecation import report_valid as valid_js_runtime_deprecation
+js_runtime=read("moodle-ux-html-report","runtime-js-deprecation.json")
+js_runtime_valid=valid_js_runtime_deprecation(js_runtime, os.environ)
+add("Moodle JavaScript runtime deprecation review", "Partial" if js_runtime_valid else "Untested",
+    f"Known deprecated checkbox warning and supported replacement verified; {js_runtime['results']['normal-interaction']['deprecations']} Moodle-style console deprecation messages during a selected synthetic feedback interaction. Counts are page-level, not attribution to the plugin." if js_runtime_valid else "No valid same-run browser deprecation pilot evidence.",
+    "Review any warnings in context and extend tested user journeys; this does not cover final thrown errors, other browser engines or all plugin behaviour.")
 integrations=read("security-pilot-evidence","integrations.json") or {}
 add("Moodle external function and integration signals", "Partial" if integrations.get("status")=="Pass" else "Fail" if integrations else "Untested",
     f"{len(integrations.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {integrations.get('status','Untested')}. No actual service or external data-transfer verification.",
