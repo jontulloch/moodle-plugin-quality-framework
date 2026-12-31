@@ -1,0 +1,87 @@
+{
+  "rules": [
+    {
+      "id": "moodle-js-removed-modal-registry",
+      "languages": [
+        "javascript"
+      ],
+      "severity": "WARNING",
+      "message": "Review removed Moodle AMD module reference.",
+      "metadata": {
+        "symbol": "core/modal_registry",
+        "stage": "removed",
+        "since": "5.2",
+        "replacement": "Use core/modal; manual modal registration is no longer needed.",
+        "sourcePath": "public/lib/UPGRADING.md",
+        "sourceLine": 289,
+        "issue": "MDL-79182",
+        "qualification": "module-reference-candidate"
+      },
+      "pattern-either": [
+        {
+          "pattern": "import $MOD from \"core/modal_registry\";"
+        },
+        {
+          "pattern": "import \"core/modal_registry\";"
+        },
+        {
+          "pattern": "require([..., \"core/modal_registry\", ...], ...)"
+        },
+        {
+          "pattern": "define([..., \"core/modal_registry\", ...], ...)"
+        }
+      ]
+    },
+    {
+      "id": "moodle-js-removed-modal-factory",
+      "languages": [
+        "javascript"
+      ],
+      "severity": "WARNING",
+      "message": "Review removed Moodle AMD module reference.",
+      "metadata": {
+        "symbol": "core/modal_factory",
+        "stage": "removed",
+        "since": "5.2",
+        "replacement": "Use core/modal; manual modal registration is no longer needed.",
+        "sourcePath": "public/lib/UPGRADING.md",
+        "sourceLine": 290,
+        "issue": "MDL-79182",
+        "qualification": "module-reference-candidate"
+      },
+      "pattern-either": [
+        {
+          "pattern": "import $MOD from \"core/modal_factory\";"
+        },
+        {
+          "pattern": "import \"core/modal_factory\";"
+        },
+        {
+          "pattern": "require([..., \"core/modal_factory\", ...], ...)"
+        },
+        {
+          "pattern": "define([..., \"core/modal_factory\", ...], ...)"
+        }
+      ]
+    },
+    {
+      "id": "moodle-js-deprecated-checkbox-method",
+      "languages": [
+        "javascript"
+      ],
+      "severity": "WARNING",
+      "message": "Review deprecated Moodle checkbox method name; receiver identity not established.",
+      "metadata": {
+        "symbol": "updateSlavesFromMasterState",
+        "stage": "deprecated",
+        "since": "5.0",
+        "replacement": "updateTargetsFromTogglerState",
+        "sourcePath": "public/lib/amd/src/checkbox-toggleall.js",
+        "sourceLine": 155,
+        "issue": "MDL-79756",
+        "qualification": "receiver-unresolved-candidate"
+      },
+      "pattern": "$OBJ.updateSlavesFromMasterState(...)"
+    }
+  ]
+}
