@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "targets": [
+    {
+      "branch": 503,
+      "release": "5.3.2+",
+      "build": "2026100502.02",
+      "stage": "stable",
+      "revision": "e1db652ad257c0343e3fbb2c16c70629f91a551c",
+      "sourcePath": "public/version.php"
+    },
+    {
+      "branch": 600,
+      "release": "6.0dev",
+      "build": "2026121500.00",
+      "stage": "development",
+      "revision": "a8cfae9d7aa3eab9c4771e5f667eef0f60c92b2c",
+      "sourcePath": "public/version.php"
+    }
+  ],
+  "rules": [
+    {
+      "id": "cfg-httpswwwroot",
+      "targetBranch": 600,
+      "symbol": "$CFG->httpswwwroot",
+      "replacement": "$CFG->wwwroot",
+      "issue": "MDL-89722",
+      "sourcePath": "public/lib/UPGRADING.md",
+      "sourceLine": 145,
+      "sourceRevision": "a8cfae9d7aa3eab9c4771e5f667eef0f60c92b2c"
+    }
+  ]
+}

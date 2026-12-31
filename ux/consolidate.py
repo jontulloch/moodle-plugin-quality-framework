@@ -134,6 +134,18 @@ js_runtime_valid=valid_js_runtime_deprecation(js_runtime, os.environ)
 add("Moodle JavaScript runtime deprecation review", "Partial" if js_runtime_valid else "Untested",
     f"Known deprecated checkbox warning and supported replacement verified; {js_runtime['results']['normal-interaction']['deprecations']} Moodle-style console deprecation messages during a selected synthetic feedback interaction. Counts are page-level, not attribution to the plugin." if js_runtime_valid else "No valid same-run browser deprecation pilot evidence.",
     "Review any warnings in context and extend tested user journeys; this does not cover final thrown errors, other browser engines or all plugin behaviour.")
+from forward_compatibility import valid_report as valid_forward_compatibility
+forward=read("security-pilot-evidence","forward-compatibility.json")
+forward_valid=valid_forward_compatibility(forward, os.environ)
+forward_labels={"minimum-not-met":"minimum core build not met","declared-incompatible":"explicitly declared incompatible",
+    "outside-declared-range":"outside the declared support range","declaration-incomplete":"declaration incomplete",
+    "within-declared-range":"within the declared range (not proof of compatibility)"}
+forward_detail="; ".join(
+    ("Moodle 5.3" if t["branch"]==503 else "Moodle 6.0 development")+": "+forward_labels[t["declaration"]]
+    for t in forward["normal"]["targets"]) if forward_valid else ""
+add("Forward compatibility preflight", "Partial" if forward_valid else "Untested",
+    forward_detail+f"; {len(forward['normal']['findings'])} candidate references to a selected removed API. Actual installation, upgrade and runtime tests are Untested." if forward_valid else "No valid same-run forward compatibility preflight evidence.",
+    "Review selected source references and declare support only after targeted install, upgrade and functional testing.")
 integrations=read("security-pilot-evidence","integrations.json") or {}
 add("Moodle external function and integration signals", "Partial" if integrations.get("status")=="Pass" else "Fail" if integrations else "Untested",
     f"{len(integrations.get('normal',{}).get('entries',[]))} PHP files assessed; control verification: {integrations.get('status','Untested')}. No actual service or external data-transfer verification.",
