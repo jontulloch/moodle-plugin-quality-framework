@@ -227,6 +227,35 @@ jobs:
             "$PHP_MATRIX" "$DB_MATRIX" "$(git -C moodle rev-parse HEAD)" "$code"
           exit "$code"
 
+      - name: Pilot runtime deprecation detection
+        if: ${{ success() && inputs.pilot_negative && matrix.php == '8.3' && matrix.database == 'mariadb' }}
+        run: |
+          set -euo pipefail
+          # Only in the disposable framework fixture; never shipped with a plugin.
+          installed=moodle/public/local/qualitytest/tests/runtime_deprecation_test.php
+          test ! -e "$installed"
+          tmp=$(mktemp -d)
+          trap 'rm -f "$installed"; rm -rf "$tmp"' EXIT
+          cp source/security/fixtures/runtime-deprecation/runtime_deprecation_test.php "$installed"
+          php -l "$installed"
+          mkdir -p "$RUNNER_TEMP/runtime-deprecation-pilot"
+          set +e
+          (cd moodle && php vendor/bin/phpunit public/local/qualitytest/tests/runtime_deprecation_test.php --fail-on-empty-test-suite --fail-on-warning --log-junit "$tmp/result.xml")
+          code=$?
+          set -e
+          python3 source/security/runtime_deprecation.py "$tmp/result.xml" \
+            "$RUNNER_TEMP/runtime-deprecation-pilot/evidence.json" "$(git -C moodle rev-parse HEAD)" "$code"
+          exit "$code"
+
+      - name: Upload sanitized runtime deprecation evidence
+        if: ${{ always() && inputs.pilot_negative && matrix.php == '8.3' && matrix.database == 'mariadb' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: runtime-deprecation-pilot
+          path: ${{ runner.temp }}/runtime-deprecation-pilot/evidence.json
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: Upload sanitized PHPUnit dynamic evidence
         if: ${{ always() && inputs.pilot_negative }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
