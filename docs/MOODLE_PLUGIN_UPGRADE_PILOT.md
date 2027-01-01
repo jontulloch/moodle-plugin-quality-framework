@@ -96,3 +96,17 @@ after the verified baseline is Fail. No raw logs or record IDs retained.
 This is a controlled exception/retry experiment on MariaDB, not abrupt
 process termination, a power/database failure, rollback or real-plugin proof.
 No new runner, schedule, production data or normal CI matrix expansion.
+
+## Consolidated report boundary
+
+Run 53140862308 (attempt 1, framework revision
+`ac09b6afcc6a7a030f31ec887ad4143537e15a4f`) passed migration, parity and
+controlled recovery. The consolidated report presents these, the two fresh
+installation smokes and the core upgrade as explicitly historical examples.
+They are not current-run or individual-plugin outcomes and do not enter the
+assessment row counts or release decisions. The bounded reference list in
+`ux/compatibility_history.py` has one reviewed example per capability; it is
+not a live status feed. Update it only in a reviewed PR after checking the
+exact run, attempt, commit, pinned Moodle revisions and selected results.
+Logs/artifacts may expire; rerun the relevant advisory workflow for new
+evidence. No extra runners, archive search, downloads or retention changes.
