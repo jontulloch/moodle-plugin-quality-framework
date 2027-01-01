@@ -7,6 +7,9 @@ on:
       - 'security/plugin_upgrade.py'
       - 'security/plugin_upgrade_check.php'
       - 'security/test_plugin_upgrade.py'
+      - 'security/plugin_upgrade_parity.php'
+      - 'security/plugin_upgrade_parity.py'
+      - 'security/test_plugin_upgrade_parity.py'
       - 'security/fixtures/plugin-upgrade/**'
 permissions:
   contents: read
@@ -36,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify evidence validation
-        run: python3 -m unittest discover -s security -p test_plugin_upgrade.py
+        run: python3 -m unittest discover -s security -p 'test_plugin_upgrade*.py'
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
         with:
           php-version: '8.3'
@@ -147,5 +150,74 @@ jobs:
         with:
           name: plugin-upgrade-pilot
           path: plugin-upgrade/evidence.json
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Capture upgraded v2 schema and functional results
+        id: upgraded_parity
+        run: |
+          set -euo pipefail
+          php -l security/plugin_upgrade_parity.php
+          php security/plugin_upgrade_parity.php upgraded > "$RUNNER_TEMP/plugin-parity-upgraded.json"
+          php security/plugin_upgrade_check.php repeat > "$RUNNER_TEMP/plugin-parity-existing.json"
+          cmp "$RUNNER_TEMP/plugin-upgrade-repeat.json" "$RUNNER_TEMP/plugin-parity-existing.json"
+      - name: Create a second independent disposable Moodle installation
+        id: fresh_core
+        env:
+          SYNTHETIC_DB_PASSWORD: synthetic-db-password
+        run: |
+          set -euo pipefail
+          # Reuse verified core source and dependencies, never the first database or dataroot.
+          php <<'PHP'
+          <?php
+          mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+          $db = new mysqli('127.0.0.1', 'root', getenv('SYNTHETIC_DB_PASSWORD'), 'moodle', 3306);
+          if ((int) $db->query("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = 'moodle_fresh'")->fetch_row()[0] !== 0) {
+              throw new RuntimeException('Refusing to reuse an existing fresh database');
+          }
+          $db->query('CREATE DATABASE moodle_fresh CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+          $db->close();
+          $db = new mysqli('127.0.0.1', 'root', getenv('SYNTHETIC_DB_PASSWORD'), 'moodle_fresh', 3306);
+          $row = $db->query("SELECT @@character_set_database, @@collation_database")->fetch_row();
+          if ($row !== ['utf8mb4', 'utf8mb4_unicode_ci'] ||
+                  (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'moodle_fresh'")->fetch_row()[0] !== 0) {
+              throw new RuntimeException('Fresh database not independently verified');
+          }
+          PHP
+          test ! -e "$RUNNER_TEMP/qualityupgrade-upgraded"
+          test ! -e "$RUNNER_TEMP/moodle-upgraded-config.php"
+          mv moodle/config.php "$RUNNER_TEMP/moodle-upgraded-config.php"
+          mv moodle/public/local/qualityupgrade "$RUNNER_TEMP/qualityupgrade-upgraded"
+          mkdir "$RUNNER_TEMP/plugin-parity-freshdata"
+          test "$(git -C moodle rev-parse HEAD)" = "$SOURCE_REVISION"
+          php moodle/admin/cli/install.php --non-interactive --agree-license --wwwroot=http://127.0.0.1:8767 --dataroot="$RUNNER_TEMP/plugin-parity-freshdata" --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle_fresh --dbuser=root --dbpass=synthetic-db-password --fullname='Synthetic fresh parity site' --shortname=Fresh --adminuser=admin --adminpass='Synthetic-Admin-Only-123!' --adminemail=admin@example.invalid
+      - name: Install v2 directly, without v1
+        id: fresh_plugin
+        run: |
+          set -euo pipefail
+          test ! -e moodle/public/local/qualityupgrade
+          cp -R security/fixtures/plugin-upgrade/v2/local_qualityupgrade moodle/public/local/qualityupgrade
+          php moodle/admin/cli/upgrade.php --non-interactive
+          diff -qr security/fixtures/plugin-upgrade/v2/local_qualityupgrade moodle/public/local/qualityupgrade
+          diff -qr "$RUNNER_TEMP/qualityupgrade-upgraded" moodle/public/local/qualityupgrade
+      - name: Capture fresh v2 schema and functional results
+        id: fresh_parity
+        run: php security/plugin_upgrade_parity.php fresh > "$RUNNER_TEMP/plugin-parity-fresh.json"
+      - name: Compare schema and behavior, retain bounded evidence
+        if: always()
+        env:
+          PRIOR_UPGRADE: ${{ steps.repeat.outcome }}
+          UPGRADED_PARITY: ${{ steps.upgraded_parity.outcome }}
+          FRESH_CORE: ${{ steps.fresh_core.outcome }}
+          FRESH_PLUGIN: ${{ steps.fresh_plugin.outcome }}
+          FRESH_PARITY: ${{ steps.fresh_parity.outcome }}
+          ACTUAL_SOURCE: ${{ steps.acquire.outputs.source }}
+        run: python3 security/plugin_upgrade_parity.py plugin-upgrade/evidence.json "$RUNNER_TEMP/plugin-parity-upgraded.json" "$RUNNER_TEMP/plugin-parity-fresh.json" plugin-parity/evidence.json
+      - name: Upload sanitized parity evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: plugin-upgrade-parity
+          path: plugin-parity/evidence.json
           retention-days: 7
           if-no-files-found: error
