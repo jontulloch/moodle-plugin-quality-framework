@@ -1,17 +1,24 @@
-# Moodle 5.3 advisory installation smoke
+# Moodle forward advisory installation smoke
 
 This is a **separate** GitHub Actions workflow, not an expansion of the
-mandatory 5.2 matrix. Trigger manually from Actions → Advisory Moodle 5.3
-installation smoke → Run workflow. A pull request changing the workflow or
-its three implementation/test files also runs it once for verification.
+mandatory 5.2 matrix. Trigger manually from Actions → Advisory Moodle forward
+installation smoke → Run workflow, selecting either 5.3 (default) or 6.0dev.
+A pull request changing the workflow or its three implementation/test files
+runs both snapshots for regression verification; manual execution uses one runner.
 Ordinary plugin development does not trigger this extra environment.
 
-The single 20-minute Ubuntu runner uses PHP 8.3 and the official MariaDB
+Each 20-minute Ubuntu runner uses PHP 8.3 and the official MariaDB
 11.4 image (5.3 raises the minimum from 10.11 to 11.4; see the
 [Moodle 5.3 requirements](https://moodledev.io/general/releases/5.3)).
 It shallow-fetches the previously reviewed official Moodle
 [5.3.2+ commit](https://github.com/moodle/moodle/tree/e1db652ad257c0343e3fbb2c16c70629f91a551c)
-and installs locked production Composer dependencies. The core install is
+or the reviewed [6.0dev commit](https://github.com/moodle/moodle/tree/a8cfae9d7aa3eab9c4771e5f667eef0f60c92b2c)
+and installs locked production Composer dependencies. At that development pin,
+Composer requires PHP 8.3 or newer and the latest environment-matrix entry
+is 5.3 (MariaDB 11.4); these requirements may change before 6.0 is released.
+Only the explicitly selected alpha snapshot receives Moodle's own
+`--allow-unstable` flag for core install and plugin installation; all other
+installer checks remain enabled. The core install is
 fresh, with an independent synthetic database and dataroot. Before installing,
 verify that the fixed local database is empty, explicitly set its character set
 and collation to `utf8mb4` / `utf8mb4_unicode_ci`, and verify that Moodle's
@@ -41,5 +48,7 @@ credentials are not added to retained artifacts.
 The source-only forward preflight in the consolidated supported-version
 report remains independent and continues to report runtime as Untested
 for that run. No cross-run evidence is silently treated as a pass.
-A separate live test on 6.0dev and periodic scheduling can be considered
-after reviewing this smoke's result and resource use.
+The 5.3 pilot passed in run 52993131331, including selected runtime operations.
+The 6.0dev smoke is advisory and covers only the pinned development snapshot,
+not the final 6.0 release. A separate artifact is retained for each snapshot.
+Periodic scheduling can be considered after reviewing resource use.
