@@ -101,3 +101,6 @@ data preservation route from a genuine schema/data migration route.
 This preflight is deliberately separate from consolidated report counts.
 The unit tests use only fabricated descriptors. No actual plugin runtime
 test or migration result is claimed.
+
+A narrow unchanged-schema [preservation comparison contract](INDIVIDUAL_PLUGIN_PRESERVATION.md)
+is available for private, plugin-specific observations; it does not run the plugin.
