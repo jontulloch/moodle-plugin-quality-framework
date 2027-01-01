@@ -33,3 +33,10 @@ stage outcomes and safe runtime facts, without raw record IDs, database
 dumps, personal data or configuration. The workflow runs manually or when
 its implementation/fixture files change; no new scheduled runs or ordinary
 matrix expansion. Passing this pilot does not guarantee other plugin upgrades.
+
+The initial pilot (run 53136514786) installed Moodle core but could not install
+v1 because XMLDB PATH incorrectly included the full Frankenstyle component
+under local/. Moodle checks the actual file path relative to its public
+dirroot; both fixtures now declare local/qualityupgrade/db. A local regression
+test checks this declared installation path in addition to XML structure.
+The migration was Untested in that initial run.

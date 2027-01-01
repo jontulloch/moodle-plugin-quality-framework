@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/local_qualityupgrade/db" VERSION="20261204" COMMENT="Synthetic nonpersonal upgrade fixture"
+<XMLDB PATH="local/qualityupgrade/db" VERSION="20261204" COMMENT="Synthetic nonpersonal upgrade fixture"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd">
   <TABLES>

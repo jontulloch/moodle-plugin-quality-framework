@@ -1,4 +1,6 @@
 import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from plugin_upgrade import SOURCE, STAGES, evidence
 
@@ -66,3 +68,12 @@ class PluginUpgradeTests(unittest.TestCase):
         for change in ({"ACTUAL_SOURCE": "b"*40}, {"REPEAT": "skipped"}):
             self.assertEqual(evidence(dict(self.env, **change), self.before, self.after,
                                       self.repeat)["status"], "Untested")
+
+    def test_fixture_xmldb_path_matches_installed_component(self):
+        """XMLDB XSD validation alone does not check the relative installed path."""
+        root = Path(__file__).resolve().parent / "fixtures" / "plugin-upgrade"
+        for version in ("v1", "v2"):
+            fixture = root / version / "local_qualityupgrade"
+            schema = ET.parse(fixture / "db" / "install.xml").getroot()
+            plugintype, name = fixture.name.split("_", 1)
+            self.assertEqual(schema.attrib["PATH"], f"{plugintype}/{name}/db")
