@@ -3,7 +3,7 @@
 This is a **separate** GitHub Actions workflow, not an expansion of the
 mandatory 5.2 matrix. Trigger manually from Actions → Advisory Moodle forward
 installation smoke → Run workflow, selecting either 5.3 (default) or 6.0dev.
-A pull request changing the workflow or its three implementation/test files
+A pull request changing the workflow or its implementation/test files or target registry
 runs both snapshots for regression verification; manual execution uses one runner.
 Ordinary plugin development does not trigger this extra environment.
 
@@ -36,7 +36,7 @@ loads and returns the expected reason, and its Moodle language string
 resolves. The fixed test fixture and Moodle pin must be reviewed together
 when updating either. No declaration is widened to force a successful run.
 
-A small, seven-day JSON artifact and workflow summary record the exact
+A small JSON artifact (seven days for PR/manual runs, 35 days for monthly runs) and workflow summary record the exact
 framework/Moodle revisions, actual runtime versions and fixed stage
 outcomes. Acquisition/dependency/core failure means plugin compatibility
 is Untested; a plugin installation or smoke failure after successful core
@@ -51,4 +51,30 @@ for that run. No cross-run evidence is silently treated as a pass.
 The 5.3 pilot passed in run 52993131331, including selected runtime operations.
 The 6.0dev smoke is advisory and covers only the pinned development snapshot,
 not the final 6.0 release. A separate artifact is retained for each snapshot.
-Periodic scheduling can be considered after reviewing resource use.
+Both smoke targets passed in run 52994529463 (31 December 2026).
+
+## Periodic maintenance
+
+- Tuesdays at 06:17 UTC: one five-minute maximum metadata job reads only two
+  fixed public GitHub branch endpoints (Moodle 5.3 stable and Moodle main).
+  It compares the observed SHA to the reviewed target registry. A change is
+  Review required, not a compatibility failure or automatic pin update.
+  Invalid/unavailable metadata is Check failed, not No change detected.
+  The JSON report is retained for 14 days; the workflow summary records the
+  outcome. No code is downloaded, executed or automatically adopted.
+- First day of each month at 06:47 UTC: repeat both pinned installation smokes
+  (two 20-minute maximum runners, 35-day JSON retention).
+  This catches environment/dependency drift but does not test new upstream
+  changes until their pins are manually reviewed and updated.
+- Manual execution runs only the selected smoke. PR changes to this
+  infrastructure verify both smokes and the metadata job. Ordinary plugin
+  changes do not trigger any of these jobs.
+
+Review changed branch metadata, check upstream version/requirements and
+provenance, then update the reviewed target registry, workflow pins and
+evidence validator together in a focused PR. Do not interpret a new branch
+head as compatible; the dev branch may change release identity over time.
+The monthly budget is at most 40 runner-minutes plus weekly metadata checks
+(maximum five minutes per week), excluding on-demand and PR tests.
+Scheduled runs execute only on the canonical repository's default main branch
+and may be delayed by GitHub; no new trust roots or paid tools are added.

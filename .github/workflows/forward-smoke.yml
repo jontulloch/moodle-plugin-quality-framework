@@ -10,24 +10,35 @@ on:
         options:
           - '5.3'
           - '6.0dev'
+  schedule:
+    - cron: '17 6 * * 2'
+    - cron: '47 6 1 * *'
   pull_request:
     paths:
       - '.github/workflows/forward-smoke.yml'
       - 'security/forward_smoke.py'
       - 'security/forward_smoke_check.php'
       - 'security/test_forward_smoke.py'
+      - 'security/forward_watch.py'
+      - 'security/test_forward_watch.py'
+      - 'security/forward_compatibility_targets.json'
 permissions:
   contents: read
 concurrency:
-  group: forward-smoke-${{ github.ref }}-${{ inputs.target || 'pr' }}
+  group: forward-smoke-${{ github.ref }}-${{ inputs.target || github.event.schedule || 'pr' }}
   cancel-in-progress: true
 jobs:
   smoke:
-    if: github.repository == 'jontulloch/moodle-plugin-quality-framework'
+    if: >-
+      github.repository == 'jontulloch/moodle-plugin-quality-framework' &&
+      github.repository_id == '1483418602' &&
+      (github.event_name != 'schedule' ||
+      (github.ref == 'refs/heads/main' && github.event.schedule == '47 6 1 * *'))
+
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(github.event_name == 'pull_request' && '["5.3","6.0dev"]' || inputs.target == '6.0dev' && '["6.0dev"]' || '["5.3"]') }}
+        target: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'schedule') && '["5.3","6.0dev"]' || inputs.target == '6.0dev' && '["6.0dev"]' || '["5.3"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -143,5 +154,31 @@ jobs:
         with:
           name: forward-smoke-${{ matrix.target == '6.0dev' && '600' || '503' }}
           path: forward-smoke/evidence.json
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'schedule' && 35 || 7 }}
+          if-no-files-found: error
+
+  upstream-watch:
+    if: >-
+      github.repository == 'jontulloch/moodle-plugin-quality-framework' &&
+      github.repository_id == '1483418602' &&
+      (github.event_name == 'pull_request' ||
+      (github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.event.schedule == '17 6 * * 2'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify bounded monitoring logic
+        run: python3 -m unittest discover -s security -p test_forward_watch.py
+      - name: Compare public Moodle branch metadata
+        run: python3 security/forward_watch.py forward-watch/evidence.json
+      - name: Upload sanitized metadata only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: forward-upstream-watch
+          path: forward-watch/evidence.json
+          retention-days: 14
           if-no-files-found: error
