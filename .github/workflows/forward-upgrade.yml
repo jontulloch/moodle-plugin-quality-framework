@@ -1,0 +1,152 @@
+name: Advisory Moodle 5.2 to 5.3 upgrade smoke
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/forward-upgrade.yml'
+      - 'security/forward_upgrade.py'
+      - 'security/forward_upgrade_check.php'
+      - 'security/test_forward_upgrade.py'
+permissions:
+  contents: read
+concurrency:
+  group: forward-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  upgrade:
+    if: github.repository == 'jontulloch/moodle-plugin-quality-framework' && github.repository_id == '1483418602'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-db-password
+          MARIADB_DATABASE: moodle
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=5
+    env:
+      SOURCE_REVISION: 2aca889994f665a889f2264ad4123e257ce08b54
+      TARGET_REVISION: e1db652ad257c0343e3fbb2c16c70629f91a551c
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify evidence validation
+        run: python3 -m unittest discover -s security -p test_forward_upgrade.py
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.3'
+          extensions: mysqli, curl, gd, intl, mbstring, soap, sodium, zip, exif, opcache
+          ini-values: max_input_vars=5000, memory_limit=512M
+          coverage: none
+      - name: Obtain both reviewed Moodle revisions
+        id: acquire
+        run: |
+          set -euo pipefail
+          acquire() {
+            local directory="$1" revision="$2"
+            git init "$directory"
+            git -C "$directory" remote add origin https://github.com/moodle/moodle.git
+            git -C "$directory" fetch --depth 1 origin "$revision"
+            git -C "$directory" checkout --detach FETCH_HEAD
+            test "$(git -C "$directory" rev-parse HEAD)" = "$revision"
+            test -f "$directory/composer.lock"
+          }
+          acquire moodle "$SOURCE_REVISION"
+          acquire moodle-next "$TARGET_REVISION"
+          echo "source=$(git -C moodle rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "target=$(git -C moodle-next rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Install locked production dependencies
+        id: dependencies
+        run: |
+          set -euo pipefail
+          composer --working-dir=moodle install --no-dev --no-interaction --prefer-dist
+          composer --working-dir=moodle-next install --no-dev --no-interaction --prefer-dist
+      - name: Install disposable Moodle 5.2 and unchanged plugin
+        id: install
+        env:
+          SYNTHETIC_DB_PASSWORD: synthetic-db-password
+        run: |
+          set -euo pipefail
+          # Set and verify the collation of this empty, disposable database only.
+          # Moodle's setup check requires a named utf8mb4 collation it can resolve.
+          php <<'PHP'
+          <?php
+          mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+          $db = new mysqli('127.0.0.1', 'root', getenv('SYNTHETIC_DB_PASSWORD'), 'moodle', 3306);
+          $count = $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'moodle'")->fetch_row();
+          if ((int) $count[0] !== 0) {
+              throw new RuntimeException('Refusing to configure a nonempty database');
+          }
+          $db->query('ALTER DATABASE moodle CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+          $db->close();
+          $db = new mysqli('127.0.0.1', 'root', getenv('SYNTHETIC_DB_PASSWORD'), 'moodle', 3306);
+          $row = $db->query("SELECT @@character_set_database, @@collation_database")->fetch_row();
+          $collation = $db->query("SHOW COLLATION WHERE Collation = 'utf8mb4_unicode_ci' AND Charset = 'utf8mb4'");
+          if ($row !== ['utf8mb4', 'utf8mb4_unicode_ci'] || $collation->num_rows !== 1) {
+              throw new RuntimeException('Disposable database Unicode configuration not verified');
+          }
+          echo "Verified empty disposable database with utf8mb4_unicode_ci\n";
+          PHP
+          mkdir "$RUNNER_TEMP/upgrade-moodledata"
+          test ! -e moodle/public/local/qualitytest
+          php moodle/admin/cli/install.php --non-interactive --agree-license --wwwroot=http://127.0.0.1:8766 --dataroot="$RUNNER_TEMP/upgrade-moodledata" --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle --dbuser=root --dbpass=synthetic-db-password --fullname='Synthetic upgrade site' --shortname=Pilot --adminuser=admin --adminpass='Synthetic-Admin-Only-123!' --adminemail=admin@example.invalid
+          cp -R fixtures/local_qualitytest moodle/public/local/qualitytest
+          php moodle/admin/cli/upgrade.php --non-interactive
+          diff -qr fixtures/local_qualitytest moodle/public/local/qualitytest
+      - name: Populate and verify synthetic baseline
+        id: baseline
+        run: |
+          set -euo pipefail
+          php -l security/forward_upgrade_check.php
+          php security/forward_upgrade_check.php seed > "$RUNNER_TEMP/upgrade-before.json"
+      - name: Replace core source, preserve database, dataroot and plugin
+        id: switch
+        run: |
+          set -euo pipefail
+          test ! -e moodle-next/config.php
+          test ! -e moodle-next/public/local/qualitytest
+          test ! -e moodle-before
+          cp moodle/config.php moodle-next/config.php
+          cp -R fixtures/local_qualitytest moodle-next/public/local/qualitytest
+          diff -qr moodle/public/local/qualitytest moodle-next/public/local/qualitytest
+          mv moodle moodle-before
+          mv moodle-next moodle
+          cmp moodle-before/config.php moodle/config.php
+          test "$(git -C moodle rev-parse HEAD)" = "$TARGET_REVISION"
+      - name: Run actual Moodle 5.3 core upgrade
+        id: upgrade
+        run: |
+          set -euo pipefail
+          php moodle/admin/cli/upgrade.php --non-interactive
+          diff -qr fixtures/local_qualitytest moodle/public/local/qualitytest
+      - name: Verify original settings, course, file and plugin runtime
+        id: verify
+        run: |
+          set -euo pipefail
+          php security/forward_upgrade_check.php verify > "$RUNNER_TEMP/upgrade-after.json"
+      - name: Prepare sanitized advisory evidence
+        if: always()
+        env:
+          ACQUIRE: ${{ steps.acquire.outcome }}
+          DEPENDENCIES: ${{ steps.dependencies.outcome }}
+          INSTALL: ${{ steps.install.outcome }}
+          BASELINE: ${{ steps.baseline.outcome }}
+          SWITCH: ${{ steps.switch.outcome }}
+          UPGRADE: ${{ steps.upgrade.outcome }}
+          VERIFY: ${{ steps.verify.outcome }}
+          ACTUAL_SOURCE: ${{ steps.acquire.outputs.source }}
+          ACTUAL_TARGET: ${{ steps.acquire.outputs.target }}
+        run: python3 security/forward_upgrade.py "$RUNNER_TEMP/upgrade-before.json" "$RUNNER_TEMP/upgrade-after.json" forward-upgrade/evidence.json
+      - name: Upload sanitized evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: forward-upgrade-502-503
+          path: forward-upgrade/evidence.json
+          retention-days: 7
+          if-no-files-found: error
