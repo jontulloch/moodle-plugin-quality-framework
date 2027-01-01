@@ -10,6 +10,9 @@ on:
       - 'security/plugin_upgrade_parity.php'
       - 'security/plugin_upgrade_parity.py'
       - 'security/test_plugin_upgrade_parity.py'
+      - 'security/plugin_upgrade_recovery.py'
+      - 'security/plugin_upgrade_recovery_check.php'
+      - 'security/test_plugin_upgrade_recovery.py'
       - 'security/fixtures/plugin-upgrade/**'
 permissions:
   contents: read
@@ -219,5 +222,119 @@ jobs:
         with:
           name: plugin-upgrade-parity
           path: plugin-parity/evidence.json
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Create an independent recovery installation
+        id: recovery_core
+        env:
+          SYNTHETIC_DB_PASSWORD: synthetic-db-password
+        run: |
+          set -euo pipefail
+          # Reuse verified core source and dependencies, never the first database or dataroot.
+          php <<'PHP'
+          <?php
+          mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+          $db = new mysqli('127.0.0.1', 'root', getenv('SYNTHETIC_DB_PASSWORD'), 'moodle', 3306);
+          if ((int) $db->query("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = 'moodle_recovery'")->fetch_row()[0] !== 0) {
+              throw new RuntimeException('Refusing to reuse an existing recovery database');
+          }
+          $db->query('CREATE DATABASE moodle_recovery CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+          $db->close();
+          $db = new mysqli('127.0.0.1', 'root', getenv('SYNTHETIC_DB_PASSWORD'), 'moodle_recovery', 3306);
+          $row = $db->query("SELECT @@character_set_database, @@collation_database")->fetch_row();
+          if ($row !== ['utf8mb4', 'utf8mb4_unicode_ci'] ||
+                  (int) $db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'moodle_recovery'")->fetch_row()[0] !== 0) {
+              throw new RuntimeException('Recovery database not independently verified');
+          }
+          PHP
+          test ! -e "$RUNNER_TEMP/qualityupgrade-fresh"
+          test ! -e "$RUNNER_TEMP/moodle-fresh-config.php"
+          mv moodle/config.php "$RUNNER_TEMP/moodle-fresh-config.php"
+          mv moodle/public/local/qualityupgrade "$RUNNER_TEMP/qualityupgrade-fresh"
+          mkdir "$RUNNER_TEMP/plugin-recovery-moodledata"
+          test "$(git -C moodle rev-parse HEAD)" = "$SOURCE_REVISION"
+          php moodle/admin/cli/install.php --non-interactive --agree-license --wwwroot=http://127.0.0.1:8768 --dataroot="$RUNNER_TEMP/plugin-recovery-moodledata" --dbtype=mariadb --dbhost=127.0.0.1 --dbname=moodle_recovery --dbuser=root --dbpass=synthetic-db-password --fullname='Synthetic recovery site' --shortname=Recovery --adminuser=admin --adminpass='Synthetic-Admin-Only-123!' --adminemail=admin@example.invalid
+      - name: Install v1 and verify independent recovery baseline
+        id: recovery_seed
+        run: |
+          set -euo pipefail
+          test ! -e moodle/public/local/qualityupgrade
+          cp -R security/fixtures/plugin-upgrade/v1/local_qualityupgrade moodle/public/local/qualityupgrade
+          php moodle/admin/cli/upgrade.php --non-interactive
+          diff -qr security/fixtures/plugin-upgrade/v1/local_qualityupgrade moodle/public/local/qualityupgrade
+          php -l security/plugin_upgrade_recovery_check.php
+          php security/plugin_upgrade_recovery_check.php seed > "$RUNNER_TEMP/recovery-seed.json"
+      - name: Replace only recovery plugin source with v2
+        id: recovery_switch
+        run: |
+          set -euo pipefail
+          test ! -e "$RUNNER_TEMP/qualityupgrade-recovery-v1"
+          mv moodle/public/local/qualityupgrade "$RUNNER_TEMP/qualityupgrade-recovery-v1"
+          cp -R security/fixtures/plugin-upgrade/v2/local_qualityupgrade moodle/public/local/qualityupgrade
+          diff -qr security/fixtures/plugin-upgrade/v2/local_qualityupgrade moodle/public/local/qualityupgrade
+      - name: Verify expected interruption after schema change
+        id: ddl_interrupt
+        run: |
+          set -euo pipefail
+          source=security/fixtures/plugin-upgrade/v2/local_qualityupgrade/db/upgrade.php
+          installed=moodle/public/local/qualityupgrade/db/upgrade.php
+          cmp "$source" "$installed"
+          trap 'cp "$source" "$installed"' EXIT
+          python3 security/plugin_upgrade_recovery.py inject ddl
+          php -l "$installed"
+          if php moodle/admin/cli/upgrade.php --non-interactive > "$RUNNER_TEMP/recovery-ddl.log" 2>&1; then
+            echo 'Expected interruption did not occur'; exit 1
+          fi
+          if ! grep -qF 'QUALITY_RECOVERY_AFTER_DDL' "$RUNNER_TEMP/recovery-ddl.log"; then
+            echo 'Upgrade failed without the expected interruption marker'; exit 1
+          fi
+          cp "$source" "$installed"
+          cmp "$source" "$installed"
+          php security/plugin_upgrade_recovery_check.php ddl > "$RUNNER_TEMP/recovery-ddl.json"
+      - name: Verify expected interruption after data migration
+        id: data_interrupt
+        run: |
+          set -euo pipefail
+          source=security/fixtures/plugin-upgrade/v2/local_qualityupgrade/db/upgrade.php
+          installed=moodle/public/local/qualityupgrade/db/upgrade.php
+          cmp "$source" "$installed"
+          trap 'cp "$source" "$installed"' EXIT
+          python3 security/plugin_upgrade_recovery.py inject data
+          php -l "$installed"
+          if php moodle/admin/cli/upgrade.php --non-interactive > "$RUNNER_TEMP/recovery-data.log" 2>&1; then
+            echo 'Expected interruption did not occur'; exit 1
+          fi
+          if ! grep -qF 'QUALITY_RECOVERY_AFTER_DATA' "$RUNNER_TEMP/recovery-data.log"; then
+            echo 'Upgrade failed without the expected interruption marker'; exit 1
+          fi
+          cp "$source" "$installed"
+          cmp "$source" "$installed"
+          php security/plugin_upgrade_recovery_check.php data > "$RUNNER_TEMP/recovery-data.json"
+      - name: Resume using byte-identical unmodified v2
+        id: recovery_resume
+        run: |
+          set -euo pipefail
+          diff -qr security/fixtures/plugin-upgrade/v2/local_qualityupgrade moodle/public/local/qualityupgrade
+          php moodle/admin/cli/upgrade.php --non-interactive
+          diff -qr security/fixtures/plugin-upgrade/v2/local_qualityupgrade moodle/public/local/qualityupgrade
+          php security/plugin_upgrade_recovery_check.php recovered > "$RUNNER_TEMP/recovery-final.json"
+      - name: Prepare sanitized recovery evidence
+        if: always()
+        env:
+          RECOVERY_CORE: ${{ steps.recovery_core.outcome }}
+          RECOVERY_SEED: ${{ steps.recovery_seed.outcome }}
+          RECOVERY_SWITCH: ${{ steps.recovery_switch.outcome }}
+          DDL_INTERRUPT: ${{ steps.ddl_interrupt.outcome }}
+          DATA_INTERRUPT: ${{ steps.data_interrupt.outcome }}
+          RECOVERY_RESUME: ${{ steps.recovery_resume.outcome }}
+          ACTUAL_SOURCE: ${{ steps.acquire.outputs.source }}
+        run: python3 security/plugin_upgrade_recovery.py evidence plugin-parity/evidence.json "$RUNNER_TEMP/recovery-seed.json" "$RUNNER_TEMP/recovery-ddl.json" "$RUNNER_TEMP/recovery-data.json" "$RUNNER_TEMP/recovery-final.json" plugin-recovery/evidence.json
+      - name: Upload sanitized recovery evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: plugin-upgrade-recovery
+          path: plugin-recovery/evidence.json
           retention-days: 7
           if-no-files-found: error

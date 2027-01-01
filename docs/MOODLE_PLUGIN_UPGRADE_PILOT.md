@@ -69,3 +69,30 @@ comparison, rollback, interrupted upgrade, other database engine, or
 real-plugin parity is established. The prior successful migration evidence
 must be from the same revision/run/attempt. Setup failure is Untested;
 post-setup plugin/probe failure or actual schema mismatch is Fail.
+
+## Controlled interrupted upgrade recovery
+
+Clean migration and fresh-install parity passed in run 53139756988.
+After these independent controls, reuse the same 20-minute runner and pinned
+core in a third empty database/dataroot. Install v1 and seed two nonpersonal
+rows plus a setting. Switch to v2; introduce a controlled exception in the
+installed copy only, first immediately after the new field is present, then
+after migration of the data and before the savepoint. Require a nonzero
+Moodle CLI exit and the exact expected marker for each interruption.
+Restore byte-identical fixture source after each failure, including on shell
+exit; no fault-injection code enters a release or the canonical fixture.
+
+Inspect actual intermediate data: after the first interruption both original
+rows must be pending and the database plugin version still v1; after the
+second both must be migrated and the database version still v1. Original
+IDs, quantities and settings must match throughout. Resume with normal
+Moodle CLI and unmodified v2, verify the savepoint, original values and
+identities, new-record default and selected privacy/language operations.
+No direct version manipulation, upgrade-lock bypass, or destructive reset.
+
+Retain only bounded seven-day JSON and summary. Prerequisite, missing or
+invalid evidence is Untested; failed expected interruption or recovery
+after the verified baseline is Fail. No raw logs or record IDs retained.
+This is a controlled exception/retry experiment on MariaDB, not abrupt
+process termination, a power/database failure, rollback or real-plugin proof.
+No new runner, schedule, production data or normal CI matrix expansion.
